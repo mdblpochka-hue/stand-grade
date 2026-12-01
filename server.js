@@ -2451,6 +2451,16 @@ function glyphUpgradeChance(basePrice, targetPrice) {
   return Math.round(Math.min(95, Math.max(0.01, chance)) * 100) / 100
 }
 
+function upgradeChancesFor(skin) {
+  const price = Math.max(0, Number(skin?.price) || 0)
+  return Object.fromEntries(
+    GLYPH_UPGRADE_MULTIPLIERS.map((multiplier) => {
+      const target = pickNearestSkinByPrice(price * multiplier)
+      return [multiplier, glyphUpgradeChance(price, target?.price ?? price)]
+    }),
+  )
+}
+
 function glyphDropWeight(ratio) {
   const main = Math.exp(
     -0.5 * Math.pow((Math.log(ratio) - Math.log(0.55)) / 0.38, 2),
@@ -3312,7 +3322,12 @@ app.post('/api/open-case', auth, (req, res) => {
     const reel = buildCaseReel(config, winner, count)
     const entry = makeInventoryEntry(winner)
     user.inventory.unshift(entry)
-    const publicWinner = { ...winner, instanceId: entry.instanceId, obtainedAt: entry.obtainedAt }
+    const publicWinner = {
+      ...winner,
+      instanceId: entry.instanceId,
+      obtainedAt: entry.obtainedAt,
+      upgradeChances: upgradeChancesFor(winner),
+    }
     openings.push({ winner: publicWinner, reel, pity, bonusCoins: bonusPerOpen })
     pushCaseHistory(user, config, winner, entry.instanceId)
     pushLiveDrop(user, winner, 'case')
@@ -3729,6 +3744,7 @@ app.post('/api/upgrade-many', auth, (req, res) => {
         guaranteed,
         baseSkin: { ...baseSkin },
         targetSkin: { ...targetSkin },
+        upgradeChances: upgradeChancesFor(targetSkin),
         targetValue: roundGold(targetValue),
       })
       wins += 1

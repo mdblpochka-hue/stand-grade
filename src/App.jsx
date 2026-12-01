@@ -7063,6 +7063,49 @@ function useEscape(callback, active = true) {
   }, [callback, active])
 }
 
+function CaseUpgradeWheel({ chance, roll, spinKey, duration, multiplier }) {
+  const ref = useRef(null)
+  const [size, setSize] = useState(120)
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (!node) return undefined
+    const update = () => {
+      const width = node.clientWidth
+      const height = node.clientHeight
+      const limit = Math.min(width * 0.7, height * 0.62, 170)
+      setSize(Math.max(82, Math.round(limit)))
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <div
+      ref={ref}
+      className="absolute inset-0 z-10 flex items-center justify-center bg-[#030805]/60 backdrop-blur-[2px]"
+    >
+      <ProbabilityWheel
+        chance={chance}
+        roll={roll}
+        size={size}
+        duration={duration}
+        spinKey={spinKey}
+      >
+        <span className="text-[6px] font-black uppercase tracking-[0.14em] text-white/40">
+          Шанс успеха
+        </span>
+        <span className="mt-0.5 font-display text-[15px] font-black leading-none text-white">
+          <AnimatedPercent value={chance} decimals={2} />
+        </span>
+        <span className="mt-1 rounded border border-white/[0.14] bg-black/40 px-1.5 py-0.5 text-[7px] font-bold text-white/65">
+          x{multiplier}.00
+        </span>
+      </ProbabilityWheel>
+    </div>
+  )
+}
+
 function CaseModal({
   caseData,
   token,
@@ -7085,6 +7128,8 @@ function CaseModal({
   const [selectedIds, setSelectedIds] = useState([])
   const [upgradeMultiplier, setUpgradeMultiplier] = useState(2)
   const [upgrading, setUpgrading] = useState(false)
+  const [upgradePhase, setUpgradePhase] = useState(null)
+  const [upgradeResults, setUpgradeResults] = useState([])
   const [selling, setSelling] = useState(false)
   const [error, setError] = useState('')
   const [now, setNow] = useState(() => Date.now())
@@ -7096,6 +7141,7 @@ function CaseModal({
   const verticalTrackRefs = useRef([])
   const markerRefs = useRef([])
   const stopSoundRef = useRef(null)
+  const pendingUpgradeRef = useRef(null)
   const duration = fast ? ANIM_MS_FAST : ANIM_MS_NORMAL
   const balance = user.balance
   const isFree = caseData.price === 0
@@ -7114,7 +7160,10 @@ function CaseModal({
     (item) => !soldSet.has(item.instanceId) && !item.failed,
   )
   const unsoldValue = unsoldResults.reduce((sum, item) => sum + item.price, 0)
-  const totalValue = (results || []).reduce((sum, item) => sum + item.price, 0)
+  const totalValue = (results || []).reduce(
+    (sum, item) => sum + (item.failed ? 0 : item.price),
+    0,
+  )
   const remainingCount = unsoldResults.length
   const selectedResults = unsoldResults.filter((item) =>
     selectedIds.includes(item.instanceId),
@@ -7130,6 +7179,15 @@ function CaseModal({
           : (results || []).length === 4
             ? 'grid-cols-2 max-w-[1100px] sm:grid-cols-4'
             : 'grid-cols-2 max-w-[1220px] sm:grid-cols-3 lg:grid-cols-5'
+  const upgradeResultByInstance = new Map()
+  for (const result of upgradeResults) {
+    upgradeResultByInstance.set(result.instanceId, result)
+    if (result.newInstanceId) upgradeResultByInstance.set(result.newInstanceId, result)
+  }
+  const guaranteedCharges = Math.max(
+    0,
+    Math.trunc(Number(user.guaranteedUpgrades) || 0),
+  )
 
   useEffect(() => {
     if (!isFree || !user.nextFreeCaseAt) return undefined
@@ -7290,6 +7348,7 @@ function CaseModal({
     setSoldIds([])
     setSelectedIds([])
     setUpgrading(false)
+    resetUpgrade()
     setError('')
     setReels([makePreviewReel(caseData)])
   }
@@ -7304,6 +7363,7 @@ function CaseModal({
     setSoldIds([])
     setSelectedIds([])
     setUpgrading(false)
+    resetUpgrade()
     try {
       const data = await apiRequest('/api/open-case', {
         method: 'POST',
@@ -7385,6 +7445,7 @@ function CaseModal({
     setSoldIds([])
     setSelectedIds([])
     setUpgrading(false)
+    resetUpgrade()
     setError('')
     setReels([makePreviewReel(caseData)])
     trackRefs.current.forEach((track) => {
@@ -7434,8 +7495,22 @@ function CaseModal({
     }
   }
 
+  function resetUpgrade() {
+    setUpgradePhase(null)
+    setUpgradeResults([])
+    pendingUpgradeRef.current = null
+  }
+
+  function chooseCaseMultiplier(multiplier) {
+    if (upgradePhase === 'spinning' || upgrading) return
+    setUpgradeMultiplier(multiplier)
+    if (upgradePhase === 'result') resetUpgrade()
+    setError('')
+  }
+
   function toggleCaseSelect(instanceId) {
-    if (upgrading) return
+    if (upgradePhase === 'spinning' || upgrading) return
+    if (upgradePhase) resetUpgrade()
     setSelectedIds((previous) =>
       previous.includes(instanceId)
         ? previous.filter((id) => id !== instanceId)
@@ -7444,7 +7519,8 @@ function CaseModal({
   }
 
   function toggleCaseSelectAll() {
-    if (upgrading) return
+    if (upgradePhase === 'spinning' || upgrading) return
+    if (upgradePhase) resetUpgrade()
     setSelectedIds((previous) =>
       previous.length === unsoldResults.length
         ? []
@@ -7452,9 +7528,23 @@ function CaseModal({
     )
   }
 
-  async function upgradeSelected() {
+  function enterUpgradeConfirm() {
+    if (!selectedResults.length || upgrading) return
+    setUpgradePhase('confirm')
+    setUpgradeResults([])
+    setError('')
+  }
+
+  function cancelUpgrade() {
+    if (upgradePhase === 'spinning') return
+    resetUpgrade()
+    setError('')
+  }
+
+  async function runUpgrade() {
     if (upgrading || selling || !selectedResults.length) return
     setUpgrading(true)
+    setUpgradePhase('spinning')
     setError('')
     unlockAudio()
     try {
@@ -7466,37 +7556,68 @@ function CaseModal({
           multiplier: upgradeMultiplier,
         },
       })
-      onUpdate(data)
-      const byInstance = new Map(
-        (data.results || []).map((result) => [result.instanceId, result]),
-      )
-      setResults((previous) =>
-        (previous || []).map((item) => {
-          const result = byInstance.get(item.instanceId)
-          if (!result) return item
-          if (result.won && result.targetSkin) {
-            return {
-              ...result.targetSkin,
-              instanceId: result.newInstanceId,
-              upgraded: true,
-              upgradeMultiplier,
-            }
-          }
-          return { ...item, failed: true }
-        }),
-      )
-      const survivors = (data.results || [])
-        .filter((result) => result.won && result.newInstanceId)
-        .map((result) => result.newInstanceId)
-      setSelectedIds(survivors)
-      playUpgradeResult((data.wins || 0) > 0)
-      onToast(data.message, data.wins > 0 ? 'success' : 'error')
+      pendingUpgradeRef.current = data
+      setUpgradeResults(data.results || [])
     } catch (requestError) {
-      onToast(requestError.message, 'error')
-    } finally {
       setUpgrading(false)
+      setUpgradePhase('confirm')
+      setUpgradeResults([])
+      setError(requestError.message)
+      onToast(requestError.message, 'error')
+      if (requestError.data?.user) onUpdate(requestError.data)
     }
   }
+
+  useEffect(() => {
+    if (upgradePhase !== 'spinning' || !upgradeResults.length) return undefined
+    const stopSound = startSpinSound(duration, 'upgrade')
+    stopSoundRef.current = stopSound
+    const wins = upgradeResults.filter((result) => result.won).length
+    const timer = setTimeout(() => {
+      stopSound()
+      if (stopSoundRef.current === stopSound) stopSoundRef.current = null
+      const pending = pendingUpgradeRef.current
+      if (pending) {
+        onUpdate(pending)
+        const byInstance = new Map(
+          (pending.results || []).map((result) => [result.instanceId, result]),
+        )
+        setResults((previous) =>
+          (previous || []).map((item) => {
+            const result = byInstance.get(item.instanceId)
+            if (!result) return item
+            if (result.won && result.targetSkin) {
+              return {
+                ...result.targetSkin,
+                instanceId: result.newInstanceId,
+                upgraded: true,
+                upgradeMultiplier,
+                upgradeChances: result.upgradeChances,
+              }
+            }
+            return { ...item, failed: true }
+          }),
+        )
+        const survivors = (pending.results || [])
+          .filter((result) => result.won && result.newInstanceId)
+          .map((result) => result.newInstanceId)
+        setSelectedIds(survivors)
+        pendingUpgradeRef.current = null
+      }
+      setUpgrading(false)
+      setUpgradePhase('result')
+      playUpgradeResult(wins > 0)
+      onToast(
+        `x${upgradeMultiplier}: успешно ${wins} из ${upgradeResults.length}`,
+        wins > 0 ? 'success' : 'error',
+      )
+    }, duration + 120)
+    return () => {
+      clearTimeout(timer)
+      stopSound()
+      if (stopSoundRef.current === stopSound) stopSoundRef.current = null
+    }
+  }, [upgradePhase, upgradeResults, duration, upgradeMultiplier, onUpdate, onToast])
 
   function goInventory() {
     onClose()
@@ -8010,7 +8131,12 @@ function CaseModal({
                       <button
                         type="button"
                         onClick={toggleCaseSelectAll}
-                        disabled={upgrading || !unsoldResults.length}
+                        disabled={
+                          upgrading ||
+                          !unsoldResults.length ||
+                          upgradePhase === 'confirm' ||
+                          upgradePhase === 'spinning'
+                        }
                         className="h-8 rounded-lg border border-white/[0.1] bg-white/[0.03] px-3 text-[8px] font-black uppercase tracking-[0.06em] text-white/45 transition hover:border-white/25 hover:text-white disabled:opacity-30"
                       >
                         {selectedIds.length === unsoldResults.length ? 'Снять выбор' : 'Выбрать все'}
@@ -8033,12 +8159,30 @@ function CaseModal({
                       const jackpot =
                         caseData.price > 0 && item.price >= caseData.price * 2
                       const net = caseData.price > 0 ? item.price - caseData.price : 0
+                      const upgradeResult = upgradeResultByInstance.get(item.instanceId)
+                      const upgradeChance =
+                        upgradeResult?.chance ??
+                        item.upgradeChances?.[upgradeMultiplier] ??
+                        0
+                      const showUpgradeWheel =
+                        !isSold &&
+                        !isFailed &&
+                        ((upgradePhase === 'confirm' && isSelected) ||
+                          (upgradePhase === 'spinning' && Boolean(upgradeResult)))
+                      const showUpgradeSuccess =
+                        upgradePhase === 'result' && Boolean(upgradeResult?.won)
                       return (
                         <button
                           key={item.instanceId}
                           type="button"
                           onClick={() => toggleCaseSelect(item.instanceId)}
-                          disabled={isSold || isFailed || upgrading}
+                          disabled={
+                            isSold ||
+                            isFailed ||
+                            upgrading ||
+                            upgradePhase === 'confirm' ||
+                            upgradePhase === 'spinning'
+                          }
                           style={{ animationDelay: `${index * 40}ms` }}
                           className={cx(
                             'glyph-card-reveal group relative aspect-[7/10] w-full overflow-hidden rounded-[18px] border text-left transition duration-200 disabled:cursor-default',
@@ -8047,7 +8191,7 @@ function CaseModal({
                               : 'border-white/[0.1]',
                             !isSold &&
                               !isFailed &&
-                              !upgrading &&
+                              !upgradePhase &&
                               'hover:-translate-y-0.5 hover:border-white/25',
                           )}
                         >
@@ -8066,6 +8210,14 @@ function CaseModal({
                                 </span>
                               )}
                             </div>
+                            {!isSold && !isFailed && !upgradePhase && (
+                              <span
+                                title={`Шанс x${upgradeMultiplier}`}
+                                className="absolute left-2 top-2 rounded-md border border-white/[0.14] bg-black/50 px-1.5 py-0.5 text-[7px] font-black tabular-nums text-white/65 backdrop-blur-sm"
+                              >
+                                <AnimatedPercent value={upgradeChance} decimals={2} />
+                              </span>
+                            )}
                             <div className="mt-auto text-center">
                               <div className="text-[7px] font-black uppercase tracking-[0.18em] text-white/45">
                                 {item.weapon || meta.label}
@@ -8076,11 +8228,29 @@ function CaseModal({
                             </div>
                           </div>
 
-                          {!isSold && !isFailed && (
+                          {showUpgradeWheel && (
+                            <CaseUpgradeWheel
+                              chance={upgradeChance}
+                              roll={
+                                upgradePhase === 'spinning'
+                                  ? upgradeResult?.roll ?? null
+                                  : null
+                              }
+                              spinKey={
+                                upgradeResult
+                                  ? `${item.instanceId}-${String(upgradeResult.roll)}`
+                                  : `${item.instanceId}-idle`
+                              }
+                              duration={duration}
+                              multiplier={upgradeMultiplier}
+                            />
+                          )}
+
+                          {!isSold && !isFailed && !showUpgradeWheel && (
                             <span className="pointer-events-none absolute inset-x-2 top-1/2 z-[6] h-px -translate-y-1/2 bg-acid/45 shadow-[0_0_10px_rgba(53,255,135,.35)]" />
                           )}
 
-                          {caseData.price > 0 && !isSold && !isFailed && (
+                          {caseData.price > 0 && !isSold && !isFailed && !showUpgradeWheel && (
                             <span
                               className={cx(
                                 'absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-[10px] font-black tabular-nums shadow-[0_6px_20px_rgba(0,0,0,.45)]',
@@ -8103,7 +8273,7 @@ function CaseModal({
                             <span className="glyph-jackpot-ring pointer-events-none absolute inset-0 z-10 rounded-[18px] ring-2 ring-[#ffcf4d]/60" />
                           )}
                           {jackpot && !isSold && !isFailed && <GlyphConfetti />}
-                          {item.upgraded && !isFailed && (
+                          {showUpgradeSuccess && (
                             <span className="absolute left-2 top-2 z-20 rounded-md bg-acid px-1.5 py-0.5 text-[7px] font-black uppercase tracking-[0.06em] text-[#041007]">
                               успех x{item.upgradeMultiplier || upgradeMultiplier}
                             </span>
@@ -8137,8 +8307,9 @@ function CaseModal({
                         <button
                           key={multiplier}
                           type="button"
-                          onClick={() => setUpgradeMultiplier(multiplier)}
+                          onClick={() => chooseCaseMultiplier(multiplier)}
                           disabled={upgrading || selling}
+                          title={`Апгрейд x${multiplier}`}
                           className={cx(
                             'h-9 w-11 rounded-lg border text-[10px] font-black tabular-nums transition disabled:opacity-40',
                             upgradeMultiplier === multiplier
@@ -8151,47 +8322,76 @@ function CaseModal({
                       ))}
                     </div>
 
+                    {guaranteedCharges > 0 && (
+                      <span className="flex h-9 shrink-0 items-center rounded-lg border border-[#c08bff]/30 bg-[#c08bff]/[0.1] px-2.5 text-[7px] font-black uppercase tracking-[0.1em] text-[#e2c7ff]">
+                        ⚡ гарант ×{guaranteedCharges}
+                      </span>
+                    )}
+
                     <div className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={spinAgain}
-                        disabled={
-                          spinning ||
-                          loading ||
-                          upgrading ||
-                          selling ||
-                          freeLocked ||
-                          !canAfford
-                        }
-                        title="Открыть этот кейс ещё раз"
-                        className="h-9 rounded-lg border border-acid/60 bg-acid px-5 text-[9px] font-black uppercase tracking-[0.08em] text-[#041007] shadow-[0_0_24px_rgba(53,255,135,.28)] transition hover:bg-[#5cffa0] disabled:opacity-35"
-                      >
-                        Открыть ещё{isFree ? '' : ` ×${effectiveCount}`}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={requestClose}
-                        disabled={upgrading}
-                        className="h-9 rounded-lg border border-white/[0.12] bg-white/[0.04] px-5 text-[9px] font-black uppercase tracking-[0.08em] text-white/75 transition hover:bg-white/[0.08] disabled:opacity-35"
-                      >
-                        Забрать
-                      </button>
-                      <button
-                        type="button"
-                        onClick={sellPrize}
-                        disabled={!selectedResults.length || selling || upgrading}
-                        className="h-9 rounded-lg border border-[#ffcf4d]/25 bg-[#ffcf4d]/[0.06] px-5 text-[9px] font-black uppercase tracking-[0.08em] text-[#ffe6a3] transition hover:bg-[#ffcf4d]/[0.12] disabled:opacity-35"
-                      >
-                        {selling ? 'Продаём...' : `Продать ${formatPrice(selectedValue)}`}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={upgradeSelected}
-                        disabled={!selectedResults.length || upgrading || selling}
-                        className="h-9 rounded-lg border border-acid/40 bg-acid/[0.08] px-6 text-[9px] font-black uppercase tracking-[0.1em] text-acid transition hover:bg-acid/[0.16] disabled:opacity-40"
-                      >
-                        {upgrading ? 'Апгрейдим...' : 'Апгрейд'}
-                      </button>
+                      {upgradePhase === 'confirm' || upgradePhase === 'spinning' ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={cancelUpgrade}
+                            disabled={upgradePhase === 'spinning'}
+                            className="h-9 rounded-lg border border-white/[0.12] bg-white/[0.04] px-4 text-[9px] font-black uppercase tracking-[0.08em] text-white/70 transition hover:bg-white/[0.08] disabled:opacity-40"
+                          >
+                            Отмена
+                          </button>
+                          <button
+                            type="button"
+                            onClick={runUpgrade}
+                            disabled={upgradePhase === 'spinning'}
+                            className="h-9 rounded-lg border border-acid/60 bg-acid px-7 text-[9px] font-black uppercase tracking-[0.1em] text-[#041007] shadow-[0_0_24px_rgba(53,255,135,.28)] transition hover:bg-[#5cffa0] disabled:opacity-50"
+                          >
+                            Апгрейд
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={spinAgain}
+                            disabled={
+                              spinning ||
+                              loading ||
+                              upgrading ||
+                              selling ||
+                              freeLocked ||
+                              !canAfford
+                            }
+                            title="Открыть этот кейс ещё раз"
+                            className="h-9 rounded-lg border border-acid/60 bg-acid px-5 text-[9px] font-black uppercase tracking-[0.08em] text-[#041007] shadow-[0_0_24px_rgba(53,255,135,.28)] transition hover:bg-[#5cffa0] disabled:opacity-35"
+                          >
+                            Открыть ещё{isFree ? '' : ` ×${effectiveCount}`}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={requestClose}
+                            disabled={upgrading}
+                            className="h-9 rounded-lg border border-white/[0.12] bg-white/[0.04] px-5 text-[9px] font-black uppercase tracking-[0.08em] text-white/75 transition hover:bg-white/[0.08] disabled:opacity-35"
+                          >
+                            Забрать
+                          </button>
+                          <button
+                            type="button"
+                            onClick={sellPrize}
+                            disabled={!selectedResults.length || selling || upgrading}
+                            className="h-9 rounded-lg border border-[#ffcf4d]/25 bg-[#ffcf4d]/[0.06] px-5 text-[9px] font-black uppercase tracking-[0.08em] text-[#ffe6a3] transition hover:bg-[#ffcf4d]/[0.12] disabled:opacity-35"
+                          >
+                            {selling ? 'Продаём...' : `Продать ${formatPrice(selectedValue)}`}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={enterUpgradeConfirm}
+                            disabled={!selectedResults.length || upgrading || selling}
+                            className="h-9 rounded-lg border border-acid/40 bg-acid/[0.08] px-6 text-[9px] font-black uppercase tracking-[0.1em] text-acid transition hover:bg-acid/[0.16] disabled:opacity-40"
+                          >
+                            Апгрейд
+                          </button>
+                        </>
+                      )}
                     </div>
 
                     <button
