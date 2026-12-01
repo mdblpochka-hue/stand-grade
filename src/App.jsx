@@ -2400,17 +2400,24 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast }) {
       stopSound()
       if (stopSoundRef.current === stopSound) stopSoundRef.current = null
       const pending = pendingUpgradeRef.current
+      let packEmpty = false
       if (pending) {
         onUpdate(pending)
         setSelectedDropIds([])
         pendingUpgradeRef.current = null
+        const left = Number(pending.remaining ?? pending.glyphDrop?.remaining ?? 0)
+        packEmpty = !pending.glyphDrop || left <= 0
       }
-      setUpgradePhase('result')
       playUpgradeResult(wins > 0)
       onToast(
         `x${upgradeMultiplier}: успешно ${wins} из ${upgradeResults.length}${compensationTotal > 0 ? ` · компенсация +${formatPrice(compensationTotal)}` : ''}${losses > 0 ? ` · сгорело карт: ${losses}` : ''}`,
         wins > 0 ? 'success' : 'error',
       )
+      if (packEmpty) {
+        finishBatch()
+      } else {
+        setUpgradePhase('result')
+      }
     }, upgradeDuration + 120)
     return () => {
       clearTimeout(timer)
@@ -2569,10 +2576,11 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast }) {
       onUpdate(data)
       playCoin()
       onToast(data.message, 'success', 'Дроп забран')
-      if (data.glyphDrop) {
-        resetUpgrade()
-      } else {
+      const left = Number(data.remaining ?? data.glyphDrop?.remaining ?? 0)
+      if (!data.glyphDrop || left <= 0) {
         finishBatch()
+      } else {
+        resetUpgrade()
       }
     } catch (requestError) {
       const message =
@@ -2610,10 +2618,11 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast }) {
       onUpdate(data)
       playCoin()
       onToast(data.message, 'success', 'Дроп продан')
-      if (data.glyphDrop) {
-        resetUpgrade()
-      } else {
+      const left = Number(data.remaining ?? data.glyphDrop?.remaining ?? 0)
+      if (!data.glyphDrop || left <= 0) {
         finishBatch()
+      } else {
+        resetUpgrade()
       }
     } catch (requestError) {
       const message =

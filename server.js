@@ -1622,7 +1622,12 @@ function migrateUser(user, skinById = SKIN_BY_ID) {
       user.glyphDrop.drops = user.glyphDrop.drops.filter(
         (drop) => drop && drop.currentDrop && drop.id,
       )
-      if (!user.glyphDrop.drops.length) user.glyphDrop = null
+      if (
+        !user.glyphDrop.drops.length ||
+        !user.glyphDrop.drops.some((drop) => !drop.failed)
+      ) {
+        user.glyphDrop = null
+      }
     }
     if (user.glyphDrop) {
       const previousAttempts = user.glyphDrop.drops
@@ -3510,7 +3515,7 @@ app.post('/api/glyph/collect', auth, (req, res) => {
   session.drops = session.drops.filter(
     (drop) => !drop.failed && !uniqueIds.includes(drop.id),
   )
-  if (!session.drops.length) user.glyphDrop = null
+  if (!session.drops.some((drop) => !drop.failed)) user.glyphDrop = null
   saveState()
 
   const remaining = user.glyphDrop?.drops?.filter((drop) => !drop.failed).length || 0
@@ -3550,7 +3555,7 @@ app.post('/api/glyph/sell', auth, (req, res) => {
   session.drops = session.drops.filter(
     (drop) => !drop.failed && !uniqueIds.includes(drop.id),
   )
-  if (!session.drops.length) user.glyphDrop = null
+  if (!session.drops.some((drop) => !drop.failed)) user.glyphDrop = null
   saveState()
 
   const remaining = user.glyphDrop?.drops?.filter((drop) => !drop.failed).length || 0
@@ -3640,6 +3645,10 @@ app.post('/api/glyph/upgrade', auth, (req, res) => {
   const guaranteedUsed = guaranteedAtStart - guaranteedLeft
 
   const attemptsBurned = false
+
+  // Если после апгрейда не осталось ни одной живой карты, закрываем пачку,
+  // чтобы клиент сразу вернулся к выбору количества для новой печати.
+  if (!session.drops.some((drop) => !drop.failed)) user.glyphDrop = null
 
   saveState()
 
