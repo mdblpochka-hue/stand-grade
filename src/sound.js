@@ -225,17 +225,19 @@ function distortionCurve(amount = 2.3) {
 /**
  * Провал апгрейда: глухой низкий импульс, короткий диссонансный «срыв»
  * и падение пилы 300 → 60 Гц с закрывающимся фильтром.
- * Без реверберации, ~0.65 c, плавное затухание без щелчков.
+ * Без реверберации, ~0.7 c, плавное затухание без щелчков.
+ * options.context/destination используются для offline-рендера превью.
  */
-export function playUpgradeLoseSound() {
-  if (!enabled) return
-  const ctx = ensureContext()
+export function playUpgradeLoseSound(options = {}) {
+  if (!enabled && !options.context) return
+  const ctx = options.context || ensureContext()
   if (!ctx) return
+  const destination = options.destination || ctx.destination
 
   const start = ctx.currentTime + 0.005
   const master = ctx.createGain()
-  master.gain.value = 1
-  master.connect(ctx.destination)
+  master.gain.value = 1.25
+  master.connect(destination)
 
   // 1. Глухой низкочастотный импульс.
   const thump = ctx.createOscillator()
@@ -293,36 +295,55 @@ export function playUpgradeLoseSound() {
     bite.stop(start + 0.12)
   })
 
-  // 3. Падение пилы 300 → 60 Гц с лёгкой сатурацией и lowpass.
-  const dropStart = start + 0.018
-  const dropEnd = dropStart + 0.55
-  const drop = ctx.createOscillator()
+  // 3. Падение пилы 300 → 60 Гц: два расстроенных голоса + саб.
+  const dropStart = start + 0.09
+  const dropEnd = dropStart + 0.5
   const dropFilter = ctx.createBiquadFilter()
   const shaper = ctx.createWaveShaper()
   const dropGain = ctx.createGain()
-  drop.type = 'sawtooth'
-  drop.frequency.setValueAtTime(300, dropStart)
-  drop.frequency.exponentialRampToValueAtTime(60, dropEnd)
   dropFilter.type = 'lowpass'
-  dropFilter.Q.value = 3.5
-  dropFilter.frequency.setValueAtTime(1150, dropStart)
+  dropFilter.Q.value = 4
+  dropFilter.frequency.setValueAtTime(1300, dropStart)
   dropFilter.frequency.exponentialRampToValueAtTime(260, dropEnd)
-  shaper.curve = distortionCurve(2.3)
+  shaper.curve = distortionCurve(2.6)
   dropGain.gain.setValueAtTime(0.0001, dropStart)
-  dropGain.gain.exponentialRampToValueAtTime(0.12, dropStart + 0.012)
-  dropGain.gain.setValueAtTime(0.12, dropStart + 0.34)
-  dropGain.gain.exponentialRampToValueAtTime(0.0001, dropStart + 0.6)
-  drop.connect(dropFilter)
+  dropGain.gain.exponentialRampToValueAtTime(0.14, dropStart + 0.012)
+  dropGain.gain.setValueAtTime(0.14, dropStart + 0.3)
+  dropGain.gain.exponentialRampToValueAtTime(0.0001, dropStart + 0.5)
   dropFilter.connect(shaper)
   shaper.connect(dropGain)
   dropGain.connect(master)
-  drop.start(dropStart)
-  drop.stop(dropStart + 0.62)
+
+  ;[-6, 7].forEach((detune) => {
+    const saw = ctx.createOscillator()
+    saw.type = 'sawtooth'
+    saw.detune.value = detune
+    saw.frequency.setValueAtTime(300, dropStart)
+    saw.frequency.exponentialRampToValueAtTime(60, dropEnd)
+    saw.connect(dropFilter)
+    saw.start(dropStart)
+    saw.stop(dropStart + 0.52)
+  })
+
+  // Саб на октаву ниже для веса на нормальных колонках.
+  const sub = ctx.createOscillator()
+  const subGain = ctx.createGain()
+  sub.type = 'sine'
+  sub.frequency.setValueAtTime(150, dropStart)
+  sub.frequency.exponentialRampToValueAtTime(30, dropEnd)
+  subGain.gain.setValueAtTime(0.0001, dropStart)
+  subGain.gain.exponentialRampToValueAtTime(0.06, dropStart + 0.012)
+  subGain.gain.setValueAtTime(0.06, dropStart + 0.3)
+  subGain.gain.exponentialRampToValueAtTime(0.0001, dropStart + 0.5)
+  sub.connect(subGain)
+  subGain.connect(master)
+  sub.start(dropStart)
+  sub.stop(dropStart + 0.52)
 
   // Общий плавный спад без щелчка в конце.
-  master.gain.setValueAtTime(1, start)
-  master.gain.setValueAtTime(1, start + 0.55)
-  master.gain.exponentialRampToValueAtTime(0.0001, start + 0.68)
+  master.gain.setValueAtTime(1.25, start)
+  master.gain.setValueAtTime(1.25, start + 0.56)
+  master.gain.exponentialRampToValueAtTime(0.0001, start + 0.7)
 }
 
 function synthUpgradeWin() {
