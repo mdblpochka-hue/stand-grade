@@ -131,7 +131,7 @@ function pianoNote(buffer, startSec, freq, gain, { decay = 3.4, duration = 1.4, 
   }
 }
 
-function softPad(buffer, startSec, notes, gain, duration = 2.4, decay = 0.9) {
+function softPad(buffer, startSec, notes, gain, duration = 2.4, decay = 0.9, attack = 0.14) {
   for (const freq of notes) {
     let phaseA = 0
     let phaseB = 0
@@ -143,7 +143,7 @@ function softPad(buffer, startSec, notes, gain, duration = 2.4, decay = 0.9) {
         phaseA += (2 * Math.PI * freq) / SR
         phaseB += (2 * Math.PI * freq * 1.004) / SR
         const blend = Math.sin(phaseA) + 0.5 * Math.sin(phaseB + 0.7)
-        return blend * smoothAttack(t, 0.14) * expDecay(t, decay)
+        return blend * smoothAttack(t, attack) * expDecay(t, decay)
       },
       gain,
     )
@@ -285,44 +285,39 @@ function buildWin() {
 }
 
 /**
- * Провальный апгрейд: тихая меланхоличная фортепианная фраза в A-moll.
- * Мягкие колокольчиковые ноты E5 → C5 → A4 → F4 → E4, бас и лёгкая подложка.
+ * Провальный апгрейд: короткая меланхоличная фраза в A-moll (~1 c).
+ * E5 → C5 → A4 → E4 на фоне A-moll → F, как тихий «вздох».
  */
 function buildLose() {
-  const duration = 2.5
+  const duration = 1.0
   const buffer = makeBuffer(duration)
 
-  // Подложка: A-moll, затем тихий F-major под предпоследней нотой.
-  softPad(buffer, 0, [220.0, 261.63, 329.63], 0.014, 2.5, 0.85)
-  softPad(buffer, 0.74, [174.61, 261.63, 349.23], 0.01, 1.7, 1.2)
+  // A-moll, затем F под последними двумя нотами.
+  softPad(buffer, 0, [220.0, 261.63, 329.63], 0.02, 0.95, 2.6, 0.05)
+  softPad(buffer, 0.36, [174.61, 220.0, 261.63], 0.014, 0.6, 3.4, 0.05)
 
   // Бас
-  pianoNote(buffer, 0, 110.0, 0.16, { decay: 2.4, duration: 1.3 })
-  pianoNote(buffer, 0.78, 87.31, 0.13, { decay: 2.6, duration: 1.2 })
-  pianoNote(buffer, 1.1, 82.41, 0.11, { decay: 1.9, duration: 1.3 })
+  pianoNote(buffer, 0, 110.0, 0.16, { decay: 4.5, duration: 0.55 })
+  pianoNote(buffer, 0.38, 87.31, 0.13, { decay: 4.6, duration: 0.5 })
 
   // Мелодия
-  pianoNote(buffer, 0, 659.25, 0.15, { decay: 3.4, duration: 1.5 })
-  pianoNote(buffer, 0.24, 523.25, 0.14, { decay: 3.6, duration: 1.45 })
-  pianoNote(buffer, 0.48, 440.0, 0.13, { decay: 3.8, duration: 1.5 })
-  pianoNote(buffer, 0.78, 349.23, 0.12, { decay: 3.8, duration: 1.45 })
-  pianoNote(buffer, 1.1, 329.63, 0.14, {
-    decay: 2.4,
-    duration: 1.4,
+  pianoNote(buffer, 0, 659.25, 0.15, { decay: 5.4, duration: 0.55 })
+  pianoNote(buffer, 0.18, 523.25, 0.14, { decay: 5.8, duration: 0.5 })
+  pianoNote(buffer, 0.38, 440.0, 0.14, { decay: 6.0, duration: 0.5 })
+  pianoNote(buffer, 0.6, 329.63, 0.15, {
+    decay: 4.2,
+    duration: 0.4,
     vibrato: 0.0035,
   })
 
-  // Далёкий отзвук
-  pianoNote(buffer, 1.55, 659.25, 0.05, { decay: 5, duration: 0.9 })
-
   echo(buffer, [
-    { delay: 0.09, gain: 0.16 },
-    { delay: 0.19, gain: 0.08 },
-    { delay: 0.31, gain: 0.035 },
+    { delay: 0.05, gain: 0.14 },
+    { delay: 0.11, gain: 0.06 },
+    { delay: 0.17, gain: 0.025 },
   ])
 
   const stats = normalize(buffer, 0.72)
-  fadeEdges(buffer, 0.01)
+  fadeEdges(buffer, 0.008)
   return { buffer, stats, duration }
 }
 
