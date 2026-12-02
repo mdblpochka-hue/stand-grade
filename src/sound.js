@@ -6,6 +6,15 @@
 
 const SOUND_KEY = 'stand_grade_sound'
 
+// Сгенерированные WAV-эффекты (scripts/generate-sfx.mjs).
+// Версия в query-строке сбрасывает кэш при обновлении звука.
+const UPGRADE_SFX = {
+  win: '/sounds/upgrade-win.wav?v=1',
+  lose: '/sounds/upgrade-lose.wav?v=1',
+}
+const sfxBuffers = new Map()
+const sfxLoading = new Map()
+
 let audioContext = null
 let enabled = true
 
@@ -27,7 +36,54 @@ function ensureContext() {
 }
 
 export function unlockAudio() {
-  ensureContext()
+  const ctx = ensureContext()
+  if (!ctx) return
+  // Предзагрузка стингеров апгрейда, чтобы первый результат звучал сразу.
+  loadUpgradeSfx('win')
+  loadUpgradeSfx('lose')
+}
+
+function loadUpgradeSfx(name) {
+  if (sfxBuffers.has(name)) return Promise.resolve(sfxBuffers.get(name))
+  const pending = sfxLoading.get(name)
+  if (pending) return pending
+  const ctx = ensureContext()
+  if (!ctx) return Promise.resolve(null)
+  const url = UPGRADE_SFX[name]
+  if (!url) return Promise.resolve(null)
+  const request = fetch(url)
+    .then((response) => {
+      if (!response.ok) throw new Error(`sfx ${name}: HTTP ${response.status}`)
+      return response.arrayBuffer()
+    })
+    .then(
+      (data) =>
+        new Promise((resolve, reject) => {
+          ctx.decodeAudioData(data, resolve, reject)
+        }),
+    )
+    .then((buffer) => {
+      sfxBuffers.set(name, buffer)
+      sfxLoading.delete(name)
+      return buffer
+    })
+    .catch(() => {
+      sfxLoading.delete(name)
+      return null
+    })
+  sfxLoading.set(name, request)
+  return request
+}
+
+function playSfxBuffer(ctx, buffer, { rate = 1, gain = 0.62 } = {}) {
+  const source = ctx.createBufferSource()
+  const volume = ctx.createGain()
+  source.buffer = buffer
+  source.playbackRate.value = rate
+  volume.gain.value = gain
+  source.connect(volume)
+  volume.connect(ctx.destination)
+  source.start()
 }
 
 export function isSoundEnabled() {
@@ -133,7 +189,29 @@ export function playCaseResult(rarity = 'Common') {
   }
 }
 
+/**
+ * Результат апгрейда. Использует сгенерированные WAV-стингеры;
+ * если файл ещё не загрузился — короткий синтез-фолбэк.
+ */
 export function playUpgradeResult(won) {
+  if (!enabled) return
+  const name = won ? 'win' : 'lose'
+  const ctx = ensureContext()
+  if (!ctx) return
+  const cached = sfxBuffers.get(name)
+  if (cached) {
+    playSfxBuffer(ctx, cached, {
+      rate: 0.985 + Math.random() * 0.03,
+      gain: won ? 0.58 : 0.5,
+    })
+    return
+  }
+  // Догружаем на будущее, а текущий результат озвучиваем синтезом.
+  loadUpgradeSfx(name)
+  synthUpgradeResult(won)
+}
+
+function synthUpgradeResult(won) {
   if (!enabled) return
   if (won) {
     ;[523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, index) => {
