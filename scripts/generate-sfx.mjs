@@ -285,39 +285,72 @@ function buildWin() {
 }
 
 /**
- * Провальный апгрейд: короткая меланхоличная фраза в A-moll (~1 c).
- * E5 → C5 → A4 → E4 на фоне A-moll → F, как тихий «вздох».
+ * Провальный апгрейд в духе кейс-сайтов: короткий щелчок, плотный удар,
+ * нисходящий тон «uh-oh» и низкий хвост. Оригинальный синтез, ~0.85 c.
  */
 function buildLose() {
-  const duration = 1.0
+  const duration = 0.9
   const buffer = makeBuffer(duration)
 
-  // A-moll, затем F под последними двумя нотами.
-  softPad(buffer, 0, [220.0, 261.63, 329.63], 0.02, 0.95, 2.6, 0.05)
-  softPad(buffer, 0.36, [174.61, 220.0, 261.63], 0.014, 0.6, 3.4, 0.05)
+  // Щелчок для читаемости на любых колонках.
+  noiseSweep(buffer, 0, 0.035, 0.15, 7200, 2600, 60, 0x3f2a)
 
-  // Бас
-  pianoNote(buffer, 0, 110.0, 0.16, { decay: 4.5, duration: 0.55 })
-  pianoNote(buffer, 0.38, 87.31, 0.13, { decay: 4.6, duration: 0.5 })
+  // Основной удар 170 → 52 Гц с мягкой сатурацией.
+  let impactPhase = 0
+  addVoice(
+    buffer,
+    0,
+    0.28,
+    (t) => {
+      const k = Math.min(1, t / 0.28)
+      const freq = 170 * Math.pow(0.31, k)
+      impactPhase += (2 * Math.PI * freq) / SR
+      return (
+        Math.tanh(1.8 * Math.sin(impactPhase)) *
+        smoothAttack(t, 0.0015) *
+        expDecay(t, 8)
+      )
+    },
+    0.32,
+  )
 
-  // Мелодия
-  pianoNote(buffer, 0, 659.25, 0.15, { decay: 5.4, duration: 0.55 })
-  pianoNote(buffer, 0.18, 523.25, 0.14, { decay: 5.8, duration: 0.5 })
-  pianoNote(buffer, 0.38, 440.0, 0.14, { decay: 6.0, duration: 0.5 })
-  pianoNote(buffer, 0.6, 329.63, 0.15, {
-    decay: 4.2,
-    duration: 0.4,
-    vibrato: 0.0035,
-  })
+  // Нисходящий тон «uh-oh»: 392 → 282 Гц, мягкий треугольник.
+  let tonePhase = 0
+  let toneFilter = 0
+  addVoice(
+    buffer,
+    0.05,
+    0.32,
+    (t) => {
+      const k = Math.min(1, t / 0.32)
+      const freq = 392 * Math.pow(0.72, k)
+      tonePhase += (2 * Math.PI * freq) / SR
+      const p = tonePhase / (2 * Math.PI)
+      const triangle = 2 * Math.abs(2 * (p - Math.floor(p + 0.5))) - 1
+      const a = 1 - Math.exp((-2 * Math.PI * 1400) / SR)
+      toneFilter += a * (triangle - toneFilter)
+      return (
+        Math.tanh(1.15 * toneFilter) *
+        smoothAttack(t, 0.01) *
+        expDecay(t, 4.6)
+      )
+    },
+    0.085,
+  )
+
+  // Вес.
+  subThump(buffer, 0, 92, 44, 0.32, 0.18, 6)
+
+  // Короткий хвост, без длинного шипения.
+  noiseSweep(buffer, 0.08, 0.3, 0.03, 900, 300, 8, 0x51c7)
 
   echo(buffer, [
-    { delay: 0.05, gain: 0.14 },
-    { delay: 0.11, gain: 0.06 },
-    { delay: 0.17, gain: 0.025 },
+    { delay: 0.07, gain: 0.12 },
+    { delay: 0.15, gain: 0.05 },
   ])
 
-  const stats = normalize(buffer, 0.72)
-  fadeEdges(buffer, 0.008)
+  const stats = normalize(buffer, 0.76)
+  fadeEdges(buffer, 0.005)
   return { buffer, stats, duration }
 }
 
