@@ -10,7 +10,6 @@ const SOUND_KEY = 'stand_grade_sound'
 // Версия в query-строке сбрасывает кэш при обновлении звука.
 const UPGRADE_SFX = {
   win: '/sounds/upgrade-win.wav?v=1',
-  lose: '/sounds/upgrade-lose.wav?v=5',
 }
 const sfxBuffers = new Map()
 const sfxLoading = new Map()
@@ -38,9 +37,8 @@ function ensureContext() {
 export function unlockAudio() {
   const ctx = ensureContext()
   if (!ctx) return
-  // Предзагрузка стингеров апгрейда, чтобы первый результат звучал сразу.
+  // Предзагрузка победного стингера, чтобы первый результат звучал сразу.
   loadUpgradeSfx('win')
-  loadUpgradeSfx('lose')
 }
 
 function loadUpgradeSfx(name) {
@@ -190,15 +188,18 @@ export function playCaseResult(rarity = 'Common') {
 }
 
 /**
- * Результат апгрейда. Использует сгенерированные WAV-стингеры;
- * если файл ещё не загрузился — короткий синтез-фолбэк.
+ * Результат апгрейда. Победа — сгенерированный WAV-стингер,
+ * провал — синтезированный кибер-сброс (см. playUpgradeLoseSound).
  */
 export function playUpgradeResult(won) {
   if (!enabled) return
-  const name = won ? 'win' : 'lose'
+  if (!won) {
+    playUpgradeLoseSound()
+    return
+  }
   const ctx = ensureContext()
   if (!ctx) return
-  const cached = sfxBuffers.get(name)
+  const cached = sfxBuffers.get('win')
   if (cached) {
     playSfxBuffer(ctx, cached, {
       rate: 0.985 + Math.random() * 0.03,
@@ -207,28 +208,127 @@ export function playUpgradeResult(won) {
     return
   }
   // Догружаем на будущее, а текущий результат озвучиваем синтезом.
-  loadUpgradeSfx(name)
-  synthUpgradeResult(won)
+  loadUpgradeSfx('win')
+  synthUpgradeWin()
 }
 
-function synthUpgradeResult(won) {
-  if (!enabled) return
-  if (won) {
-    ;[523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, index) => {
-      tone({ freq, duration: 0.3, type: 'triangle', gain: 0.055, delay: index * 0.085 })
-    })
-  } else {
-    ;[392, 311.13, 233.08].forEach((freq, index) => {
-      tone({
-        freq,
-        duration: 0.34,
-        type: 'sawtooth',
-        gain: 0.03,
-        slideTo: freq * 0.82,
-        delay: index * 0.1,
-      })
-    })
+function distortionCurve(amount = 2.3) {
+  const size = 1024
+  const curve = new Float32Array(size)
+  for (let i = 0; i < size; i += 1) {
+    const x = (i / (size - 1)) * 2 - 1
+    curve[i] = Math.tanh(amount * x)
   }
+  return curve
+}
+
+/**
+ * Провал апгрейда: глухой низкий импульс, короткий диссонансный «срыв»
+ * и падение пилы 300 → 60 Гц с закрывающимся фильтром.
+ * Без реверберации, ~0.65 c, плавное затухание без щелчков.
+ */
+export function playUpgradeLoseSound() {
+  if (!enabled) return
+  const ctx = ensureContext()
+  if (!ctx) return
+
+  const start = ctx.currentTime + 0.005
+  const master = ctx.createGain()
+  master.gain.value = 1
+  master.connect(ctx.destination)
+
+  // 1. Глухой низкочастотный импульс.
+  const thump = ctx.createOscillator()
+  const thumpGain = ctx.createGain()
+  thump.type = 'sine'
+  thump.frequency.setValueAtTime(115, start)
+  thump.frequency.exponentialRampToValueAtTime(42, start + 0.16)
+  thumpGain.gain.setValueAtTime(0.0001, start)
+  thumpGain.gain.exponentialRampToValueAtTime(0.26, start + 0.004)
+  thumpGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.2)
+  thump.connect(thumpGain)
+  thumpGain.connect(master)
+  thump.start(start)
+  thump.stop(start + 0.22)
+
+  // Короткий шумовой транзиент — «стоп» ленты.
+  const noiseLength = Math.max(1, Math.floor(ctx.sampleRate * 0.04))
+  const noiseBuffer = ctx.createBuffer(1, noiseLength, ctx.sampleRate)
+  const noiseData = noiseBuffer.getChannelData(0)
+  for (let i = 0; i < noiseLength; i += 1) {
+    noiseData[i] = Math.random() * 2 - 1
+  }
+  const noise = ctx.createBufferSource()
+  const noiseFilter = ctx.createBiquadFilter()
+  const noiseGain = ctx.createGain()
+  noise.buffer = noiseBuffer
+  noiseFilter.type = 'lowpass'
+  noiseFilter.frequency.value = 2400
+  noiseGain.gain.setValueAtTime(0.0001, start)
+  noiseGain.gain.exponentialRampToValueAtTime(0.08, start + 0.002)
+  noiseGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.035)
+  noise.connect(noiseFilter)
+  noiseFilter.connect(noiseGain)
+  noiseGain.connect(master)
+  noise.start(start)
+  noise.stop(start + 0.05)
+
+  // 2. Диссонансный электронный «срыв»: малая секунда 330/349 Гц.
+  ;[330, 349.23].forEach((freq) => {
+    const bite = ctx.createOscillator()
+    const biteFilter = ctx.createBiquadFilter()
+    const biteGain = ctx.createGain()
+    bite.type = 'square'
+    bite.frequency.setValueAtTime(freq, start)
+    bite.frequency.exponentialRampToValueAtTime(freq * 0.55, start + 0.09)
+    biteFilter.type = 'lowpass'
+    biteFilter.frequency.value = 1100
+    biteGain.gain.setValueAtTime(0.0001, start)
+    biteGain.gain.exponentialRampToValueAtTime(0.04, start + 0.003)
+    biteGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.1)
+    bite.connect(biteFilter)
+    biteFilter.connect(biteGain)
+    biteGain.connect(master)
+    bite.start(start)
+    bite.stop(start + 0.12)
+  })
+
+  // 3. Падение пилы 300 → 60 Гц с лёгкой сатурацией и lowpass.
+  const dropStart = start + 0.018
+  const dropEnd = dropStart + 0.55
+  const drop = ctx.createOscillator()
+  const dropFilter = ctx.createBiquadFilter()
+  const shaper = ctx.createWaveShaper()
+  const dropGain = ctx.createGain()
+  drop.type = 'sawtooth'
+  drop.frequency.setValueAtTime(300, dropStart)
+  drop.frequency.exponentialRampToValueAtTime(60, dropEnd)
+  dropFilter.type = 'lowpass'
+  dropFilter.Q.value = 3.5
+  dropFilter.frequency.setValueAtTime(1150, dropStart)
+  dropFilter.frequency.exponentialRampToValueAtTime(260, dropEnd)
+  shaper.curve = distortionCurve(2.3)
+  dropGain.gain.setValueAtTime(0.0001, dropStart)
+  dropGain.gain.exponentialRampToValueAtTime(0.12, dropStart + 0.012)
+  dropGain.gain.setValueAtTime(0.12, dropStart + 0.34)
+  dropGain.gain.exponentialRampToValueAtTime(0.0001, dropStart + 0.6)
+  drop.connect(dropFilter)
+  dropFilter.connect(shaper)
+  shaper.connect(dropGain)
+  dropGain.connect(master)
+  drop.start(dropStart)
+  drop.stop(dropStart + 0.62)
+
+  // Общий плавный спад без щелчка в конце.
+  master.gain.setValueAtTime(1, start)
+  master.gain.setValueAtTime(1, start + 0.55)
+  master.gain.exponentialRampToValueAtTime(0.0001, start + 0.68)
+}
+
+function synthUpgradeWin() {
+  ;[523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, index) => {
+    tone({ freq, duration: 0.3, type: 'triangle', gain: 0.055, delay: index * 0.085 })
+  })
 }
 
 export function playGlyphSkip() {
