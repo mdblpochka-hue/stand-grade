@@ -58,17 +58,6 @@ function sineSweep(f0, f1, duration) {
   }
 }
 
-function onePoleLowpass(cutoff) {
-  const a = 1 - Math.exp((-2 * Math.PI * cutoff) / SR)
-  let y = 0
-  return (x) => {
-    y += a * (x - y)
-    return y
-  }
-}
-
-/* ---------------------------- инструменты -------------------------- */
-
 function bell(buffer, startSec, freq, gain, decay = 4.2, duration = 1.1) {
   const partials = [
     { ratio: 1, amp: 1, rate: decay },
@@ -250,55 +239,112 @@ function buildWin() {
 }
 
 /**
- * Провальный апгрейд: глухой удар, падающая минорная фраза,
- * «сгорающий» шум и низкий саб-финал. Без резких высоких частот.
+ * Провальный апгрейд: короткий щелчок, плотный низкий удар и
+ * «останавливающаяся» пила с закрывающимся фильтром (tape-stop).
+ * Держим звук сухим и коротким, без долгого шума.
  */
 function buildLose() {
-  const duration = 1.45
+  const duration = 0.9
   const buffer = makeBuffer(duration)
 
-  // Удар
-  subThump(buffer, 0, 126, 44, 0.34, 0.32, 4.6)
-  noiseSweep(buffer, 0, 0.09, 0.1, 1400, 500, 26, 0x1a2b3c)
+  // Транзиент — щелчок, чтобы удар читался на любых колонках.
+  noiseSweep(buffer, 0, 0.045, 0.2, 8000, 3000, 55, 0x51ee)
 
-  // Металлический призвук
-  ;[440, 587.33].forEach((freq) => {
-    addVoice(
-      buffer,
-      0,
-      0.6,
-      (t) => Math.sin(2 * Math.PI * freq * t) * smoothAttack(t, 0.002) * expDecay(t, 12),
-      0.025,
-    )
-  })
+  // Основной удар: быстрый спад 190 → 57 Гц с мягкой сатурацией.
+  let impactPhase = 0
+  addVoice(
+    buffer,
+    0,
+    0.28,
+    (t) => {
+      const k = Math.min(1, t / 0.28)
+      const freq = 190 * Math.pow(0.3, k)
+      impactPhase += (2 * Math.PI * freq) / SR
+      return (
+        Math.tanh(1.8 * Math.sin(impactPhase)) *
+        smoothAttack(t, 0.0015) *
+        expDecay(t, 8)
+      )
+    },
+    0.34,
+  )
 
-  // Падающая фраза: A3 → F3 → D3 → A2
-  const notes = [220.0, 174.61, 146.83, 110.0]
-  notes.forEach((freq, index) => {
-    const start = 0.11 + index * 0.13
-    const lowpass = onePoleLowpass(820 - index * 90)
-    addVoice(
-      buffer,
-      start,
-      0.34,
-      (t) => {
-        const glide = freq * (1 - 0.07 * (t / 0.34))
-        const phase = 2 * Math.PI * glide * t
-        const saw = 2 * (phase / (2 * Math.PI) - Math.floor(phase / (2 * Math.PI) + 0.5))
-        return lowpass(saw) * smoothAttack(t, 0.006) * expDecay(t, 5.5)
-      },
-      0.085,
-    )
-  })
+  // Tape-stop: пила 540 → 59 Гц, фильтр 3400 → 340 Гц.
+  let stopPhase = 0
+  let stopFilter = 0
+  addVoice(
+    buffer,
+    0.004,
+    0.52,
+    (t) => {
+      const k = Math.min(1, t / 0.52)
+      const freq = 540 * Math.pow(0.11, k)
+      stopPhase += (2 * Math.PI * freq) / SR
+      const saw = 2 * (stopPhase / (2 * Math.PI) - Math.floor(stopPhase / (2 * Math.PI) + 0.5))
+      const cutoff = 3400 * Math.pow(0.1, k)
+      const a = 1 - Math.exp((-2 * Math.PI * cutoff) / SR)
+      stopFilter += a * (saw - stopFilter)
+      return (
+        Math.tanh(1.25 * stopFilter) *
+        smoothAttack(t, 0.008) *
+        expDecay(t, 3.4)
+      )
+    },
+    0.15,
+  )
 
-  // Сгорание
-  noiseSweep(buffer, 0.04, 0.85, 0.06, 4200, 260, 2.6, 0x7f4a21)
+  // Вес в самом начале.
+  subThump(buffer, 0, 105, 48, 0.3, 0.24, 6.5)
 
-  // Финальный низ
-  subThump(buffer, 0.52, 72, 38, 0.6, 0.2, 3.4)
+  // Тихий хвост, чтобы звук не обрывался в тишину.
+  noiseSweep(buffer, 0.06, 0.38, 0.045, 1300, 320, 7.5, 0x2d9a)
 
-  const stats = normalize(buffer, 0.7)
-  fadeEdges(buffer, 0.006)
+  const stats = normalize(buffer, 0.78)
+  fadeEdges(buffer, 0.005)
+  return { buffer, stats, duration }
+}
+
+/**
+ * Альтернатива: сухой короткий «бонк» без tape-stop.
+ * Файл можно послушать и переключить при желании.
+ */
+function buildLoseAlt() {
+  const duration = 0.6
+  const buffer = makeBuffer(duration)
+
+  noiseSweep(buffer, 0, 0.03, 0.18, 6500, 2500, 90, 0x9e37)
+
+  // Деревянный «бонк»: основной тон + терция.
+  addVoice(
+    buffer,
+    0,
+    0.22,
+    (t) => {
+      const body = Math.sin(2 * Math.PI * 248 * t) + 0.5 * Math.sin(2 * Math.PI * 372 * t)
+      return (
+        Math.tanh(1.7 * body) *
+        smoothAttack(t, 0.0015) *
+        expDecay(t, 16)
+      )
+    },
+    0.3,
+  )
+  addVoice(
+    buffer,
+    0,
+    0.16,
+    (t) =>
+      Math.sin(2 * Math.PI * 165 * t) *
+      smoothAttack(t, 0.002) *
+      expDecay(t, 20),
+    0.22,
+  )
+
+  subThump(buffer, 0, 120, 54, 0.24, 0.26, 9)
+  noiseSweep(buffer, 0.005, 0.14, 0.06, 3000, 600, 16, 0x77aa)
+
+  const stats = normalize(buffer, 0.8)
+  fadeEdges(buffer, 0.004)
   return { buffer, stats, duration }
 }
 
@@ -309,6 +355,7 @@ fs.mkdirSync(OUT_DIR, { recursive: true })
 const outputs = [
   ['upgrade-win.wav', buildWin()],
   ['upgrade-lose.wav', buildLose()],
+  ['upgrade-lose-alt.wav', buildLoseAlt()],
 ]
 
 for (const [name, { buffer, stats, duration }] of outputs) {
