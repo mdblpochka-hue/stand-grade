@@ -104,6 +104,52 @@ function warmPad(buffer, startSec, notes, gain, decay = 1.4, duration = 1.6) {
   }
 }
 
+function pianoNote(buffer, startSec, freq, gain, { decay = 3.4, duration = 1.4, vibrato = 0 } = {}) {
+  const partials = [
+    { ratio: 1, amp: 1, rate: decay },
+    { ratio: 2, amp: 0.26, rate: decay * 1.7 },
+    { ratio: 3.01, amp: 0.09, rate: decay * 2.4 },
+    { ratio: 4.18, amp: 0.04, rate: decay * 3 },
+  ]
+  for (const partial of partials) {
+    let phase = 0
+    addVoice(
+      buffer,
+      startSec,
+      duration,
+      (t) => {
+        const vibratoScale = vibrato ? 1 + Math.sin(2 * Math.PI * 5 * t) * vibrato : 1
+        phase += (2 * Math.PI * freq * partial.ratio * vibratoScale) / SR
+        return (
+          Math.sin(phase) *
+          smoothAttack(t, 0.003) *
+          expDecay(t, partial.rate)
+        )
+      },
+      gain * partial.amp,
+    )
+  }
+}
+
+function softPad(buffer, startSec, notes, gain, duration = 2.4, decay = 0.9) {
+  for (const freq of notes) {
+    let phaseA = 0
+    let phaseB = 0
+    addVoice(
+      buffer,
+      startSec,
+      duration,
+      (t) => {
+        phaseA += (2 * Math.PI * freq) / SR
+        phaseB += (2 * Math.PI * freq * 1.004) / SR
+        const blend = Math.sin(phaseA) + 0.5 * Math.sin(phaseB + 0.7)
+        return blend * smoothAttack(t, 0.14) * expDecay(t, decay)
+      },
+      gain,
+    )
+  }
+}
+
 function subThump(buffer, startSec, f0, f1, duration, gain, decay = 4) {
   addVoice(
     buffer,
@@ -239,112 +285,115 @@ function buildWin() {
 }
 
 /**
- * Провальный апгрейд: короткий щелчок, плотный низкий удар и
- * «останавливающаяся» пила с закрывающимся фильтром (tape-stop).
- * Держим звук сухим и коротким, без долгого шума.
+ * Провальный апгрейд: тихая меланхоличная фортепианная фраза в A-moll.
+ * Мягкие колокольчиковые ноты E5 → C5 → A4 → F4 → E4, бас и лёгкая подложка.
  */
 function buildLose() {
-  const duration = 0.9
+  const duration = 2.5
   const buffer = makeBuffer(duration)
 
-  // Транзиент — щелчок, чтобы удар читался на любых колонках.
-  noiseSweep(buffer, 0, 0.045, 0.2, 8000, 3000, 55, 0x51ee)
+  // Подложка: A-moll, затем тихий F-major под предпоследней нотой.
+  softPad(buffer, 0, [220.0, 261.63, 329.63], 0.014, 2.5, 0.85)
+  softPad(buffer, 0.74, [174.61, 261.63, 349.23], 0.01, 1.7, 1.2)
 
-  // Основной удар: быстрый спад 190 → 57 Гц с мягкой сатурацией.
-  let impactPhase = 0
-  addVoice(
-    buffer,
-    0,
-    0.28,
-    (t) => {
-      const k = Math.min(1, t / 0.28)
-      const freq = 190 * Math.pow(0.3, k)
-      impactPhase += (2 * Math.PI * freq) / SR
-      return (
-        Math.tanh(1.8 * Math.sin(impactPhase)) *
-        smoothAttack(t, 0.0015) *
-        expDecay(t, 8)
-      )
-    },
-    0.34,
-  )
+  // Бас
+  pianoNote(buffer, 0, 110.0, 0.16, { decay: 2.4, duration: 1.3 })
+  pianoNote(buffer, 0.78, 87.31, 0.13, { decay: 2.6, duration: 1.2 })
+  pianoNote(buffer, 1.1, 82.41, 0.11, { decay: 1.9, duration: 1.3 })
 
-  // Tape-stop: пила 540 → 59 Гц, фильтр 3400 → 340 Гц.
-  let stopPhase = 0
-  let stopFilter = 0
-  addVoice(
-    buffer,
-    0.004,
-    0.52,
-    (t) => {
-      const k = Math.min(1, t / 0.52)
-      const freq = 540 * Math.pow(0.11, k)
-      stopPhase += (2 * Math.PI * freq) / SR
-      const saw = 2 * (stopPhase / (2 * Math.PI) - Math.floor(stopPhase / (2 * Math.PI) + 0.5))
-      const cutoff = 3400 * Math.pow(0.1, k)
-      const a = 1 - Math.exp((-2 * Math.PI * cutoff) / SR)
-      stopFilter += a * (saw - stopFilter)
-      return (
-        Math.tanh(1.25 * stopFilter) *
-        smoothAttack(t, 0.008) *
-        expDecay(t, 3.4)
-      )
-    },
-    0.15,
-  )
+  // Мелодия
+  pianoNote(buffer, 0, 659.25, 0.15, { decay: 3.4, duration: 1.5 })
+  pianoNote(buffer, 0.24, 523.25, 0.14, { decay: 3.6, duration: 1.45 })
+  pianoNote(buffer, 0.48, 440.0, 0.13, { decay: 3.8, duration: 1.5 })
+  pianoNote(buffer, 0.78, 349.23, 0.12, { decay: 3.8, duration: 1.45 })
+  pianoNote(buffer, 1.1, 329.63, 0.14, {
+    decay: 2.4,
+    duration: 1.4,
+    vibrato: 0.0035,
+  })
 
-  // Вес в самом начале.
-  subThump(buffer, 0, 105, 48, 0.3, 0.24, 6.5)
+  // Далёкий отзвук
+  pianoNote(buffer, 1.55, 659.25, 0.05, { decay: 5, duration: 0.9 })
 
-  // Тихий хвост, чтобы звук не обрывался в тишину.
-  noiseSweep(buffer, 0.06, 0.38, 0.045, 1300, 320, 7.5, 0x2d9a)
+  echo(buffer, [
+    { delay: 0.09, gain: 0.16 },
+    { delay: 0.19, gain: 0.08 },
+    { delay: 0.31, gain: 0.035 },
+  ])
 
-  const stats = normalize(buffer, 0.78)
-  fadeEdges(buffer, 0.005)
+  const stats = normalize(buffer, 0.72)
+  fadeEdges(buffer, 0.01)
   return { buffer, stats, duration }
 }
 
 /**
- * Альтернатива: сухой короткий «бонк» без tape-stop.
- * Файл можно послушать и переключить при желании.
+ * Альтернатива в духе «sad trombone»: четыре нисходящие ноты
+ * с вибрато и вау-фильтром. Файл можно послушать и переключить.
  */
-function buildLoseAlt() {
-  const duration = 0.6
+function buildLoseBrass() {
+  const duration = 2.1
   const buffer = makeBuffer(duration)
+  const notes = [
+    { freq: 233.08, start: 0.0, hold: 0.34 },
+    { freq: 220.0, start: 0.32, hold: 0.34 },
+    { freq: 207.65, start: 0.64, hold: 0.34 },
+    { freq: 196.0, start: 0.96, hold: 0.95 },
+  ]
 
-  noiseSweep(buffer, 0, 0.03, 0.18, 6500, 2500, 90, 0x9e37)
+  notes.forEach((note, index) => {
+    const last = index === notes.length - 1
+    let phase = 0
+    let filter = 0
+    addVoice(
+      buffer,
+      note.start,
+      note.hold,
+      (t) => {
+        const vibrato = last
+          ? 1 +
+            Math.sin(2 * Math.PI * 5.2 * t) *
+              0.009 *
+              Math.min(1, Math.max(0, (t - 0.25) / 0.25))
+          : 1
+        const glide = last ? 1 - 0.06 * Math.min(1, t / note.hold) : 1
+        const freq = note.freq * vibrato * glide
+        phase += (2 * Math.PI * freq) / SR
+        const saw =
+          2 * (phase / (2 * Math.PI) - Math.floor(phase / (2 * Math.PI) + 0.5))
+        const cutoff =
+          920 +
+          Math.sin(2 * Math.PI * 6 * t) * 260 -
+          (last ? 260 * Math.min(1, t / note.hold) : 0)
+        const a = 1 - Math.exp((-2 * Math.PI * Math.max(220, cutoff)) / SR)
+        filter += a * (saw - filter)
+        const envelope =
+          smoothAttack(t, 0.035) *
+          (last ? expDecay(t, 1.1) : expDecay(t, 5.5))
+        return Math.tanh(1.15 * filter) * envelope
+      },
+      0.11,
+    )
 
-  // Деревянный «бонк»: основной тон + терция.
-  addVoice(
-    buffer,
-    0,
-    0.22,
-    (t) => {
-      const body = Math.sin(2 * Math.PI * 248 * t) + 0.5 * Math.sin(2 * Math.PI * 372 * t)
-      return (
-        Math.tanh(1.7 * body) *
-        smoothAttack(t, 0.0015) *
-        expDecay(t, 16)
-      )
-    },
-    0.3,
-  )
-  addVoice(
-    buffer,
-    0,
-    0.16,
-    (t) =>
-      Math.sin(2 * Math.PI * 165 * t) *
-      smoothAttack(t, 0.002) *
-      expDecay(t, 20),
-    0.22,
-  )
+    // Низкий корпус, чтобы труба не была тонкой.
+    addVoice(
+      buffer,
+      note.start,
+      note.hold,
+      (t) =>
+        Math.sin(2 * Math.PI * (note.freq / 2) * t) *
+        smoothAttack(t, 0.03) *
+        (last ? expDecay(t, 1.2) : expDecay(t, 6)),
+      0.05,
+    )
+  })
 
-  subThump(buffer, 0, 120, 54, 0.24, 0.26, 9)
-  noiseSweep(buffer, 0.005, 0.14, 0.06, 3000, 600, 16, 0x77aa)
+  echo(buffer, [
+    { delay: 0.12, gain: 0.12 },
+    { delay: 0.24, gain: 0.05 },
+  ])
 
-  const stats = normalize(buffer, 0.8)
-  fadeEdges(buffer, 0.004)
+  const stats = normalize(buffer, 0.7)
+  fadeEdges(buffer, 0.008)
   return { buffer, stats, duration }
 }
 
@@ -355,7 +404,7 @@ fs.mkdirSync(OUT_DIR, { recursive: true })
 const outputs = [
   ['upgrade-win.wav', buildWin()],
   ['upgrade-lose.wav', buildLose()],
-  ['upgrade-lose-alt.wav', buildLoseAlt()],
+  ['upgrade-lose-alt.wav', buildLoseBrass()],
 ]
 
 for (const [name, { buffer, stats, duration }] of outputs) {

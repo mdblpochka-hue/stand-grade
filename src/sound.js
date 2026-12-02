@@ -10,7 +10,7 @@ const SOUND_KEY = 'stand_grade_sound'
 // Версия в query-строке сбрасывает кэш при обновлении звука.
 const UPGRADE_SFX = {
   win: '/sounds/upgrade-win.wav?v=1',
-  lose: '/sounds/upgrade-lose.wav?v=2',
+  lose: '/sounds/upgrade-lose.wav?v=3',
 }
 const sfxBuffers = new Map()
 const sfxLoading = new Map()
@@ -202,7 +202,7 @@ export function playUpgradeResult(won) {
   if (cached) {
     playSfxBuffer(ctx, cached, {
       rate: 0.985 + Math.random() * 0.03,
-      gain: won ? 0.58 : 0.55,
+      gain: won ? 0.58 : 0.5,
     })
     return
   }
