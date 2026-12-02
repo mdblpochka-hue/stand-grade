@@ -10,6 +10,7 @@ const SOUND_KEY = 'stand_grade_sound'
 // Версия в query-строке сбрасывает кэш при обновлении звука.
 const UPGRADE_SFX = {
   win: '/sounds/upgrade-win.wav?v=1',
+  lose: '/sounds/upgrade-lose.wav?v=6',
 }
 const sfxBuffers = new Map()
 const sfxLoading = new Map()
@@ -37,8 +38,9 @@ function ensureContext() {
 export function unlockAudio() {
   const ctx = ensureContext()
   if (!ctx) return
-  // Предзагрузка победного стингера, чтобы первый результат звучал сразу.
+  // Предзагрузка стингеров апгрейда, чтобы первый результат звучал сразу.
   loadUpgradeSfx('win')
+  loadUpgradeSfx('lose')
 }
 
 function loadUpgradeSfx(name) {
@@ -73,14 +75,14 @@ function loadUpgradeSfx(name) {
   return request
 }
 
-function playSfxBuffer(ctx, buffer, { rate = 1, gain = 0.62 } = {}) {
+function playSfxBuffer(ctx, buffer, { rate = 1, gain = 0.62, destination } = {}) {
   const source = ctx.createBufferSource()
   const volume = ctx.createGain()
   source.buffer = buffer
   source.playbackRate.value = rate
   volume.gain.value = gain
   source.connect(volume)
-  volume.connect(ctx.destination)
+  volume.connect(destination || ctx.destination)
   source.start()
 }
 
@@ -223,15 +225,28 @@ function distortionCurve(amount = 2.3) {
 }
 
 /**
- * Провал апгрейда: глухой низкий импульс, короткий диссонансный «срыв»
- * и падение пилы 300 → 60 Гц с закрывающимся фильтром.
- * Без реверберации, ~0.7 c, плавное затухание без щелчков.
+ * Провал апгрейда. Основной звук — обработанная запись с serega drop:
+ * чуть медленнее и длиннее оригинала. Пока файл не загрузился, играет
+ * синтез-фолбэк: низкий импульс + пила 300 → 60 Гц.
  * options.context/destination используются для offline-рендера превью.
  */
 export function playUpgradeLoseSound(options = {}) {
   if (!enabled && !options.context) return
   const ctx = options.context || ensureContext()
   if (!ctx) return
+
+  // Основной звук — обработанная запись с serega drop.
+  const cached = sfxBuffers.get('lose')
+  if (cached) {
+    playSfxBuffer(ctx, cached, {
+      rate: 1,
+      gain: 0.55,
+      destination: options.destination,
+    })
+    return
+  }
+  if (!options.context) loadUpgradeSfx('lose')
+
   const destination = options.destination || ctx.destination
 
   const start = ctx.currentTime + 0.005
