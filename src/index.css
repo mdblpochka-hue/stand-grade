@@ -122,7 +122,7 @@ select:focus-visible {
     transition: filter 320ms ease;
   }
   .case-reel-track.is-spinning {
-    filter: blur(2.2px) saturate(1.06);
+    filter: none;
   }
 
   .case-dots {
@@ -383,16 +383,13 @@ select:focus-visible {
   0% {
     opacity: 0;
     transform: translateY(18px) scale(0.94);
-    filter: blur(6px);
   }
   60% {
     opacity: 1;
-    filter: blur(0);
   }
   100% {
     opacity: 1;
     transform: translateY(0) scale(1);
-    filter: blur(0);
   }
 }
 
