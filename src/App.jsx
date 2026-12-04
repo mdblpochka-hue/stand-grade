@@ -7198,6 +7198,84 @@ function CaseRevealGrid({ results = [], shown = 0, caseData, accent = '#35ff87' 
   )
 }
 
+function CaseSlotCard({ skin, showPrice = false }) {
+  const meta = RARITY[skin.rarity] || RARITY.Common
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-[#0b120d]">
+      <span
+        className="absolute inset-x-0 top-0 z-10 h-1"
+        style={{ backgroundColor: meta.color }}
+      />
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background: `radial-gradient(circle at 50% 38%, ${meta.color}16, transparent 62%)`,
+        }}
+      />
+      <SkinVisual
+        skin={skin}
+        className="absolute inset-0 h-full w-full"
+        showRarity={false}
+        artClassName="w-[88%]"
+      />
+      <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#040905]/95 via-[#040905]/55 to-transparent p-2 pt-8">
+        <div
+          className="text-[6.5px] font-black uppercase tracking-[0.12em]"
+          style={{ color: meta.color }}
+        >
+          {meta.label}
+        </div>
+        <div className="mt-0.5 flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <div className="truncate text-[7px] font-bold uppercase tracking-[0.08em] text-white/40">
+              {skin.weapon}
+            </div>
+            <div className="truncate text-[10px] font-extrabold leading-tight text-white">
+              {skin.baseName || skin.name}
+            </div>
+          </div>
+          {showPrice && (
+            <div className="shrink-0 text-[9px] font-black tabular-nums text-white/75">
+              {formatPrice(skin.price)}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function CasePreviewGrid({ caseData, count, accent }) {
+  const total = Math.max(1, Math.min(10, count))
+  const gridClass =
+    total <= 1
+      ? 'grid-cols-1 max-w-[420px]'
+      : total === 2
+        ? 'grid-cols-2 max-w-[760px]'
+        : total <= 4
+          ? 'grid-cols-2 max-w-[980px] sm:grid-cols-4'
+          : 'grid-cols-2 max-w-[1220px] sm:grid-cols-3 lg:grid-cols-5'
+  return (
+    <div className={cx('mx-auto grid w-full gap-2 sm:gap-3', gridClass)}>
+      {Array.from({ length: total }).map((_, index) => (
+        <div
+          key={index}
+          className="relative flex h-[132px] items-center justify-center overflow-hidden rounded-xl border border-white/[0.06] bg-[#0b120d] sm:h-[150px]"
+        >
+          <CaseCrate
+            accent={accent}
+            skin={caseData.featuredSkin || caseData.contents?.[0]}
+            className="h-[120px] w-full sm:h-[136px]"
+          />
+          <span className="absolute bottom-1.5 left-2 text-[6.5px] font-black uppercase tracking-[0.12em] text-white/25">
+            кейс {index + 1}
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function CaseModal({
   caseData,
   token,
@@ -7264,11 +7342,11 @@ function CaseModal({
   const selectedValue = selectedResults.reduce((sum, item) => sum + item.price, 0)
   const resultGridClass =
     (results || []).length <= 1
-      ? 'grid-cols-1 max-w-[340px]'
+      ? 'grid-cols-1 max-w-[620px]'
       : (results || []).length === 2
-        ? 'grid-cols-2 max-w-[620px]'
+        ? 'grid-cols-1 max-w-[1000px] sm:grid-cols-2'
         : (results || []).length === 3
-          ? 'grid-cols-2 max-w-[900px] sm:grid-cols-3'
+          ? 'grid-cols-1 max-w-[1100px] sm:grid-cols-3'
           : (results || []).length === 4
             ? 'grid-cols-2 max-w-[1100px] sm:grid-cols-4'
             : 'grid-cols-2 max-w-[1220px] sm:grid-cols-3 lg:grid-cols-5'
@@ -7301,130 +7379,64 @@ function CaseModal({
   useEscape(requestClose, true)
 
   useLayoutEffect(() => {
-    if (!spinning || !reels.length) return undefined
-    const tracks = []
-    const frames = []
-
-    const verticalGrid = reels.length >= 3
-    if (verticalGrid) {
-      reels.forEach((reel, index) => {
-        const track = verticalTrackRefs.current[index]
-        if (!track) return
-        const item = track.children[0]
-        const itemHeight = item ? item.offsetHeight : 0
-        const startOffset = Math.max(0, (track.children.length - 1) * itemHeight)
-        track.style.transition = 'none'
-        track.style.transform = `translate3d(0,-${startOffset}px,0)`
-        void track.offsetWidth
-        tracks.push({ track, vertical: true })
-      })
-    } else {
-      reels.forEach((reel, index) => {
-        const track = trackRefs.current[index]
-        const viewport = viewportRefs.current[index]
-        if (!track || !viewport) return
-        const winnerIndices = []
-        reel.forEach((item, itemIndex) => {
-          if (item.winner) winnerIndices.push(itemIndex)
-        })
-        if (winnerIndices.length > 1) {
-          const groupIndex = Math.round(
-            winnerIndices.reduce((sum, value) => sum + value, 0) / winnerIndices.length,
-          )
-          const groupTarget = track.children[groupIndex]
-          if (!groupTarget) return
-          const startIndex = reel.findIndex((item) => item.isStart)
-          const startChild = startIndex >= 0 ? track.children[startIndex] : null
-          const startOffset = startChild
-            ? Math.max(
-                0,
-                startChild.offsetLeft +
-                  startChild.offsetWidth / 2 -
-                  viewport.clientWidth / 2,
-              )
-            : 0
-          track.style.transition = 'none'
-          track.style.transform = `translate3d(${-startOffset}px,0,0)`
-          void track.offsetWidth
-          const groupOffset = Math.max(
-            0,
-            groupTarget.offsetLeft +
-              groupTarget.offsetWidth / 2 -
-              viewport.clientWidth / 2,
-          )
-          winnerIndices.forEach((winnerIndex, markerIndex) => {
-            const marker = markerRefs.current[markerIndex]
-            const child = track.children[winnerIndex]
-            if (!marker || !child) return
-            marker.style.left = `${
-              child.offsetLeft + child.offsetWidth / 2 - groupOffset
-            }px`
-            marker.style.opacity = '1'
-          })
-          tracks.push({ track, offset: groupOffset })
-          return
-        }
-        const flaggedIndex = reel.findIndex((item) => item.winner)
-        const target = track.children[flaggedIndex >= 0 ? flaggedIndex : WINNER_INDEX]
-        if (!target) return
-
-        const startIndex = reel.findIndex((item) => item.isStart)
-        const first = startIndex >= 0 ? track.children[startIndex] : null
-        const startOffset = first
-          ? Math.max(0, first.offsetLeft + first.offsetWidth / 2 - viewport.clientWidth / 2)
-          : 0
-
-        track.style.transition = 'none'
-        track.style.transform = `translate3d(${-startOffset}px,0,0)`
-        void track.offsetWidth
-
-        const jitter = (Math.random() * 0.4 - 0.2) * target.offsetWidth
-        const offset = Math.max(
-          0,
-          target.offsetLeft + target.offsetWidth / 2 + jitter - viewport.clientWidth / 2,
-        )
-        tracks.push({ track, offset })
-      })
-    }
-
-    const stopSound = startSpinSound(duration, 'case')
-    stopSoundRef.current = stopSound
-
-    const frame = requestAnimationFrame(() => {
-      tracks.forEach(({ track, offset, vertical }) => {
-        track.style.transition = `transform ${duration}ms ${REEL_EASING}`
-        track.style.transform = vertical
-          ? 'translate3d(0,0,0)'
-          : `translate3d(${-offset}px,0,0)`
-      })
+  if (!spinning || !reels.length) return undefined
+  const tracks = []
+  const frames = []
+  const delayStep = fast ? 40 : 90
+  reels.forEach((reel, index) => {
+    const track = trackRefs.current[index]
+    const viewport = viewportRefs.current[index]
+    if (!track || !viewport) return
+    const flaggedIndex = reel.findIndex((item) => item.winner)
+    const winnerIndex =
+      flaggedIndex >= 0 ? flaggedIndex : Math.min(WINNER_INDEX, reel.length - 1)
+    const target = track.children[winnerIndex]
+    if (!target) return
+    const offset = Math.max(
+      0,
+      target.offsetTop + target.offsetHeight / 2 - viewport.clientHeight / 2,
+    )
+    track.style.transition = 'none'
+    track.style.transitionDelay = '0ms'
+    track.style.transform = 'translate3d(0,0,0)'
+    void track.offsetWidth
+    tracks.push({ track, offset, delay: index * delayStep })
+  })
+  const stopSound = startSpinSound(duration, 'case')
+  stopSoundRef.current = stopSound
+  const frame = requestAnimationFrame(() => {
+    tracks.forEach(({ track, offset, delay }) => {
+      track.style.transition = `transform ${duration}ms ${REEL_EASING}`
+      track.style.transitionDelay = `${delay}ms`
+      track.style.transform = `translate3d(0,-${offset}px,0)`
     })
-    frames.push(frame)
-
-    const timer = setTimeout(() => {
-      stopSound()
-      stopSoundRef.current = null
-      setSpinning(false)
-      setShowResult(true)
-      const best = (results || []).reduce((top, item) => {
-        const nextIndex = RARITY_ORDER.indexOf(item.rarity)
-        const topIndex = RARITY_ORDER.indexOf(top)
-        return nextIndex > topIndex ? item.rarity : top
-      }, 'Common')
-      const tier = dropProfitTier(
-        (results || []).map((item) => item.price),
-        caseData.price,
-      )
-      if (tier) playGlyphResult(tier)
-      else playCaseResult(best)
-    }, duration + 120)
-
-    return () => {
-      stopSound()
-      stopSoundRef.current = null
-      frames.forEach((id) => cancelAnimationFrame(id))
-      clearTimeout(timer)
-    }
-  }, [spinning, reels, duration, results])
+  })
+  frames.push(frame)
+  const maxDelay = tracks.length ? (tracks.length - 1) * delayStep : 0
+  const timer = setTimeout(() => {
+    stopSound()
+    stopSoundRef.current = null
+    setSpinning(false)
+    setShowResult(true)
+    const best = (results || []).reduce((top, item) => {
+      const nextIndex = RARITY_ORDER.indexOf(item.rarity)
+      const topIndex = RARITY_ORDER.indexOf(top)
+      return nextIndex > topIndex ? item.rarity : top
+    }, 'Common')
+    const tier = dropProfitTier(
+      (results || []).map((item) => item.price),
+      caseData.price,
+    )
+    if (tier) playGlyphResult(tier)
+    else playCaseResult(best)
+  }, duration + maxDelay + 120)
+  return () => {
+    stopSound()
+    stopSoundRef.current = null
+    frames.forEach((id) => cancelAnimationFrame(id))
+    clearTimeout(timer)
+  }
+}, [spinning, reels, duration, results, fast, caseData.price])
 
   useEffect(() => {
     if (!reveal || reveal.shown >= reveal.total) return undefined
@@ -7502,64 +7514,11 @@ function CaseModal({
         : [{ winner: data.winner, reel: data.reel }]
       onUpdate(data)
       const winners = openings.map((opening) => opening.winner)
-      if (winners.length > 1) {
-        setResults(winners)
-        setSelectedIds(winners.map((winner) => winner.instanceId))
-        setReveal({ total: winners.length, shown: 0 })
-        setReels([makePreviewReel(caseData)])
-        return
-      }
-      const multiHorizontal = effectiveCount >= 2 && effectiveCount <= 5
-      let nextReels
-      if (multiHorizontal) {
-        const base = openings[0]?.reel || []
-        const step =
-          effectiveCount === 2 ? 4 : effectiveCount === 3 ? 3 : effectiveCount === 4 ? 2 : 1
-        const center = Math.floor(base.length * 0.7)
-        const firstIndex = Math.max(
-          1,
-          center - Math.floor(((winners.length - 1) * step) / 2),
-        )
-        const reel = base.map((item) => ({ ...item, winner: false }))
-        winners.forEach((winner, index) => {
-          const slot = firstIndex + index * step
-          if (slot < reel.length) {
-            reel[slot] = {
-              ...winner,
-              winner: true,
-              reelId: `multi-${index}-${winner.instanceId || slot}`,
-            }
-          }
-        })
-        const starts = startItems
-          .filter(Boolean)
-          .map((item, index) => ({
-            ...item,
-            winner: false,
-            isStart: true,
-            reelId: `multi-start-${index}-${item.instanceId || index}`,
-          }))
-        nextReels = [starts.length ? [...starts, ...reel] : reel]
-      } else {
-        nextReels = openings.map((opening, index) => {
-          const previous = startItems[index]
-          if (!previous) return opening.reel
-          const startItem = {
-            ...previous,
-            reelId: `start-${index}-${previous.instanceId || previous.id || Date.now()}`,
-            winner: false,
-            isStart: true,
-          }
-          // Несколько предметов перед стартовым, чтобы он встал ровно под
-          // указатель и лента поехала из того же места, где остановилась.
-          const leadCount = Math.min(20, opening.reel.length)
-          return [
-            ...opening.reel.slice(0, leadCount),
-            startItem,
-            ...opening.reel.slice(leadCount),
-          ]
-        })
-      }
+      const nextReels = openings.map((opening) => {
+        const strip = Array.isArray(opening.reel) ? opening.reel.slice(0, 38) : []
+        if (strip.length) return strip
+        return [{ ...opening.winner, winner: true }]
+      })
       setReels(nextReels)
       setResults(winners)
       setSelectedIds(winners.map((winner) => winner.instanceId))
@@ -7759,6 +7718,16 @@ function CaseModal({
     setTimeout(() => onGoInventory(), 80)
   }
 
+  const slotGridClass =
+    reels.length <= 1
+      ? 'grid-cols-1 max-w-[620px]'
+      : reels.length === 2
+        ? 'grid-cols-1 max-w-[1000px] sm:grid-cols-2'
+        : reels.length === 3
+          ? 'grid-cols-1 max-w-[1100px] sm:grid-cols-3'
+          : reels.length === 4
+            ? 'grid-cols-2 max-w-[1100px] sm:grid-cols-4'
+            : 'grid-cols-2 max-w-[1220px] sm:grid-cols-3 lg:grid-cols-5'
   const compactReels = reels.length > 1
   const multiMarkerCount =
     results && results.length > 1 && reels.length === 1 ? results.length : 0
@@ -7953,7 +7922,7 @@ function CaseModal({
                 <div className="flex items-center gap-2">
                   <span className="live-dot h-1.5 w-1.5 rounded-full bg-acid" />
                   <span className="text-[8px] font-black uppercase tracking-[0.18em] text-white/38">
-                    Рулетка · {reels[0]?.length || 120} предметов
+                    {spinning ? 'Кейс открывается' : 'Кейсы'} · {effectiveCount}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -7986,238 +7955,45 @@ function CaseModal({
                 </div>
               </div>
 
-              {reels.length >= 3 ? (
-                <div className={cx('mx-auto grid w-full gap-2 sm:gap-3', resultGridClass)}>
-                  {reels.map((reel, reelIndex) => {
-                    const winner = reel.find((item) => item.winner) || reel[0]
-                    const fillers = reel.filter((item) => !item.winner).slice(0, 15)
-                    const startItem = reel.find((item) => item.isStart)
-                    const strip = winner
-                      ? [winner, ...fillers, ...(startItem ? [startItem] : [])]
-                      : reel.slice(0, 16)
-                    return (
-                      <div
-                        key={`vertical-${reelIndex}`}
-                        className="case-vertical-cell relative aspect-[7/10] w-full overflow-hidden rounded-[18px] border border-white/[0.08] bg-[#0b120d]"
-                      >
-                        <div
-                          ref={(node) => {
-                            verticalTrackRefs.current[reelIndex] = node
-                          }}
-                          className="case-vertical-track absolute inset-x-0 top-0 flex flex-col"
-                        >
-                          {strip.map((skin, itemIndex) => (
-                            <div
-                              key={skin.reelId || `${reelIndex}-${itemIndex}`}
-                              className="relative aspect-[7/10] w-full shrink-0 overflow-hidden"
-                            >
-                              <SkinVisual skin={skin} className="h-full w-full" showRarity={false} />
-                            </div>
-                          ))}
-                        </div>
-                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#040905]/35 via-transparent to-[#040905]/25" />
-                        <div className="pointer-events-none absolute inset-x-0 top-1/2 z-20 -translate-y-1/2">
-                          <div className="relative h-px w-full bg-acid/80 shadow-[0_0_14px_rgba(53,255,135,.9)]">
-                            <span className="absolute -left-0.5 top-1/2 -translate-y-1/2 border-y-[5px] border-l-[7px] border-y-transparent border-l-acid" />
-                            <span className="absolute -right-0.5 top-1/2 -translate-y-1/2 border-y-[5px] border-r-[7px] border-y-transparent border-r-acid" />
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              ) : (
-              <div className="space-y-1.5">
-                {reels.map((reel, reelIndex) => {
-                  if (!compactReels) {
-                    return (
-                      <div
-                        key={`reel-${reelIndex}`}
-                        className="case-stage relative"
-                      >
-                        <div className="pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(53,255,135,.12),transparent_66%)] blur-2xl" />
-                        <div className="pointer-events-none absolute left-1/2 top-1/2 h-[340px] w-[340px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-acid/10" />
-                        <div
-                          className="relative h-[180px] overflow-hidden rounded-xl border border-white/[0.06] sm:h-[200px]"
-                          ref={(node) => {
-                            viewportRefs.current[reelIndex] = node
-                          }}
-                        >
-                        {multiMarkerCount > 1 ? (
-                          <div className="pointer-events-none absolute inset-0 z-20">
-                            {Array.from({ length: multiMarkerCount }).map((_, markerIndex) => (
-                              <span
-                                key={markerIndex}
-                                ref={(node) => {
-                                  markerRefs.current[markerIndex] = node
-                                }}
-                                className="absolute bottom-0 top-0 w-[2px] -translate-x-1/2 bg-acid shadow-[0_0_12px_rgba(53,255,135,.9)] transition-opacity duration-300"
-                                style={{ left: '50%' }}
-                              />
-                            ))}
-                          </div>
-                        ) : (
-                          <>
-                            <div
-                              className="pointer-events-none absolute inset-y-0 left-1/2 z-20 w-px -translate-x-1/2"
-                              style={{ backgroundColor: accent, boxShadow: `0 0 14px ${accent}cc` }}
-                            />
-                            <div
-                              className="pointer-events-none absolute left-1/2 top-0 z-30 -translate-x-1/2 border-x-[6px] border-t-[7px] border-x-transparent"
-                              style={{ borderTopColor: accent }}
-                            />
-                            <div
-                              className="pointer-events-none absolute bottom-0 left-1/2 z-30 -translate-x-1/2 border-x-[6px] border-b-[7px] border-x-transparent"
-                              style={{ borderBottomColor: accent }}
-                            />
-                          </>
-                        )}
-                        <div className="roulette-mask h-full">
-                          <div
-                            ref={(node) => {
-                              trackRefs.current[reelIndex] = node
-                            }}
-                            className={cx(
-                              'case-reel-track flex h-full items-center gap-2 px-3',
-                              spinning && 'is-spinning will-change-transform',
-                            )}
-                          >
-                            {reel.map((skin, index) => {
-                              const meta = RARITY[skin.rarity] || RARITY.Common
-                              const isWinner =
-                                showResult && results && (skin.winner || index === WINNER_INDEX)
-                              return (
-                                <div
-                                  key={skin.reelId || `${skin.id}-${index}`}
-                                  className={cx(
-                                    'relative w-[128px] shrink-0 overflow-hidden rounded-xl border bg-[#0b120d] transition duration-300 sm:w-[150px]',
-                                    isWinner
-                                      ? 'result-glow scale-[1.04] border-acid/60'
-                                      : 'border-white/[0.08]',
-                                  )}
-                                  style={!isWinner ? { borderColor: `${meta.color}20` } : undefined}
-                                >
-                                  <span
-                                    className="absolute inset-x-0 top-0 z-10 h-0.5"
-                                    style={{ backgroundColor: meta.color }}
-                                  />
-                                  <SkinVisual
-                                    skin={skin}
-                                    className="h-[86px] w-full sm:h-[104px]"
-                                    showRarity={false}
-                                  />
-                                  <div className="p-2">
-                                    <div className="flex items-center gap-1">
-                                      <span
-                                        className="h-1 w-1 shrink-0 rounded-full"
-                                        style={{ backgroundColor: meta.color }}
-                                      />
-                                      <span
-                                        className="truncate text-[7px] font-black uppercase tracking-[0.08em]"
-                                        style={{ color: meta.color }}
-                                      >
-                                        {meta.label}
-                                      </span>
-                                    </div>
-                                    <div className="mt-1 truncate text-[8px] font-extrabold text-white/72">
-                                      {skin.name}
-                                    </div>
-                                    <div className="mt-0.5 text-[8px] font-bold tabular-nums text-white/28">
-                                      {formatPrice(skin.price)}
-                                    </div>
-                                  </div>
-                                  {isWinner && (
-                                    <div className="absolute inset-0 flex items-center justify-center bg-[#041007]/55">
-                                      <span className="rounded-full bg-acid px-2 py-1 text-[7px] font-black uppercase tracking-[0.1em] text-[#041007]">
-                                        winner
-                                      </span>
-                                    </div>
-                                  )}
-                                </div>
-                              )
-                            })}
-                          </div>
-                        </div>
-                        {spinning && (
-                          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,transparent,rgba(53,255,135,.045),transparent)]" />
-                        )}
-                        </div>
-                        {spinning && (
-                          <div className="relative mt-2 flex items-center justify-center gap-2 text-[8px] font-black uppercase tracking-[0.16em] text-white/35">
-                            <span className="live-dot h-1.5 w-1.5 rounded-full bg-acid" />
-                            Кейс открывается
-                            <span className="case-dots text-acid">
-                              <i />
-                              <i />
-                              <i />
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    )
-                  }
-
-                  return (
+              {spinning ? (
+                <div className={cx('mx-auto grid w-full gap-2 sm:gap-3', slotGridClass)}>
+                  {reels.map((reel, reelIndex) => (
                     <div
-                      key={`reel-${reelIndex}`}
-                      className="relative overflow-hidden rounded-lg border border-white/[0.06] bg-black/20"
-                      style={{ height: compactReelHeight }}
+                      key={`slot-${reelIndex}`}
+                      className="relative h-[132px] overflow-hidden rounded-xl border border-white/[0.06] bg-[#0b120d] sm:h-[150px]"
                       ref={(node) => {
                         viewportRefs.current[reelIndex] = node
                       }}
                     >
-                      <div className="pointer-events-none absolute inset-y-0 left-1/2 z-20 w-px -translate-x-1/2 bg-acid/70" />
-                      <div className="roulette-mask h-full">
-                        <div
-                          ref={(node) => {
-                            trackRefs.current[reelIndex] = node
-                          }}
-                          className={cx(
-                            'flex h-full items-center gap-1.5 px-2',
-                            spinning && 'will-change-transform',
-                          )}
-                        >
-                          {reel.map((skin, index) => {
-                            const meta = RARITY[skin.rarity] || RARITY.Common
-                            const isWinner = showResult && (skin.winner || index === WINNER_INDEX)
-                            return (
-                              <div
-                                key={skin.reelId || `${skin.id}-${index}`}
-                                className={cx(
-                                  'relative shrink-0 overflow-hidden rounded-lg border bg-[#0b120d]',
-                                  isWinner ? 'result-glow border-acid/70' : 'border-white/[0.07]',
-                                )}
-                                style={{
-                                  height: compactCardSize,
-                                  width: compactCardSize,
-                                  ...(isWinner ? {} : { borderColor: `${meta.color}20` }),
-                                }}
-                              >
-                                <SkinVisual
-                                  skin={skin}
-                                  className="h-full w-full"
-                                  showRarity={false}
-                                  artClassName="w-[124%]"
-                                />
-                                {isWinner && (
-                                  <span className="absolute inset-x-0 bottom-0 bg-acid py-0.5 text-center text-[6px] font-black uppercase tracking-[0.08em] text-[#041007]">
-                                    winner
-                                  </span>
-                                )}
-                              </div>
-                            )
-                          })}
-                        </div>
+                      <div
+                        ref={(node) => {
+                          trackRefs.current[reelIndex] = node
+                        }}
+                        className={cx(
+                          'case-reel-track absolute inset-x-0 top-0',
+                          spinning && 'is-spinning will-change-transform',
+                        )}
+                      >
+                        {reel.map((skin, index) => (
+                          <div
+                            key={skin.reelId || `${reelIndex}-${index}`}
+                            className="h-[132px] sm:h-[150px]"
+                          >
+                            <CaseSlotCard skin={skin} />
+                          </div>
+                        ))}
                       </div>
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#040905]/45 via-transparent to-[#040905]/45" />
                     </div>
-                  )
-                })}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <CasePreviewGrid caseData={caseData} count={effectiveCount} accent={accent} />
               )}
                 </>
               ) : null}
 
-              {!showResult && !reveal && (
+              {!showResult && !reveal && !spinning && (
                 <div className="relative mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-2 text-[9px] text-white/30">
                     <Icon name="shield" size={13} className="text-acid/55" />
@@ -8357,7 +8133,7 @@ function CaseModal({
                           }
                           style={{ animationDelay: `${index * 40}ms` }}
                           className={cx(
-                            'glyph-card-reveal group relative aspect-[7/10] w-full overflow-hidden rounded-[18px] border text-left transition duration-200 disabled:cursor-default',
+                            'case-reveal-card group relative aspect-[5/3] w-full overflow-hidden rounded-xl border text-left transition duration-200 disabled:cursor-default',
                             isSelected && !isSold && !isFailed
                               ? 'border-acid/65 shadow-[0_0_34px_rgba(53,255,135,.18)]'
                               : 'border-white/[0.1]',
@@ -8368,37 +8144,52 @@ function CaseModal({
                           )}
                         >
                           <div className="absolute inset-0">
-                            <SkinVisual skin={item} className="h-full w-full" showRarity={false} />
+                            <SkinVisual
+                              skin={item}
+                              className="h-full w-full"
+                              showRarity={false}
+                              artClassName="w-[88%]"
+                            />
                           </div>
-                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#040905]/90 via-[#040905]/5 to-[#040905]/50" />
-                          <div className="relative flex h-full flex-col p-2 sm:p-2.5">
-                            <div className="flex justify-center gap-1">
-                              <span className="rounded-md border border-white/[0.12] bg-black/45 px-2 py-0.5 text-[10px] font-black tabular-nums text-white/85 backdrop-blur-sm">
-                                {formatPrice(item.price)}
-                              </span>
-                              {item.isStatTrak && (
-                                <span className="rounded-md border border-[#ffcf4d]/40 bg-[#ffcf4d]/15 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-[0.04em] text-[#ffe6a3]">
-                                  ST
-                                </span>
-                              )}
-                            </div>
-                            {!isSold && !isFailed && !upgradePhase && (
-                              <span
-                                title={`Шанс x${upgradeMultiplier}`}
-                                className="absolute left-2 top-2 rounded-md border border-white/[0.14] bg-black/50 px-1.5 py-0.5 text-[7px] font-black tabular-nums text-white/65 backdrop-blur-sm"
-                              >
-                                <AnimatedPercent value={upgradeChance} decimals={2} />
-                              </span>
-                            )}
-                            <div className="mt-auto text-center">
-                              <div className="text-[7px] font-black uppercase tracking-[0.18em] text-white/45">
-                                {item.weapon || meta.label}
+                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#040905]/95 via-[#040905]/10 to-[#040905]/40" />
+                          <span
+                            className="absolute inset-x-0 top-0 z-10 h-1"
+                            style={{ backgroundColor: meta.color }}
+                          />
+                          <div className="relative flex h-full flex-col justify-end p-2">
+                            <div className="flex items-end justify-between gap-2">
+                              <div className="min-w-0">
+                                <div
+                                  className="text-[6.5px] font-black uppercase tracking-[0.1em]"
+                                  style={{ color: meta.color }}
+                                >
+                                  {meta.label}
+                                </div>
+                                <div className="truncate text-[10px] font-extrabold leading-tight text-white">
+                                  {item.baseName || item.name}
+                                </div>
                               </div>
-                              <div className="mt-0.5 truncate text-[11px] font-extrabold leading-tight text-white">
-                                {item.baseName || item.name}
+                              <div className="shrink-0 text-right">
+                                <div className="text-[9px] font-black tabular-nums text-white/85">
+                                  {formatPrice(item.price)}
+                                </div>
+                                {item.isStatTrak && (
+                                  <span className="mt-0.5 inline-block rounded border border-[#ffcf4d]/40 bg-[#ffcf4d]/15 px-1 py-0.5 text-[6px] font-black uppercase tracking-[0.04em] text-[#ffe6a3]">
+                                    ST
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </div>
+
+                          {!isSold && !isFailed && !upgradePhase && (
+                            <span
+                              title={`Шанс x${upgradeMultiplier}`}
+                              className="absolute left-2 top-2 z-20 rounded-md border border-white/[0.14] bg-black/55 px-1.5 py-0.5 text-[7px] font-black tabular-nums text-white/70 backdrop-blur-sm"
+                            >
+                              <AnimatedPercent value={upgradeChance} decimals={2} />
+                            </span>
+                          )}
 
                           {showUpgradeWheel && (
                             <CaseUpgradeWheel
@@ -8419,13 +8210,13 @@ function CaseModal({
                           )}
 
                           {!isSold && !isFailed && !showUpgradeWheel && (
-                            <span className="pointer-events-none absolute inset-x-2 top-1/2 z-[6] h-px -translate-y-1/2 bg-acid/45 shadow-[0_0_10px_rgba(53,255,135,.35)]" />
+                            <span className="pointer-events-none absolute inset-x-2 top-1/2 z-[6] h-px -translate-y-1/2 bg-acid/40 shadow-[0_0_10px_rgba(53,255,135,.3)]" />
                           )}
 
                           {caseData.price > 0 && !isSold && !isFailed && !showUpgradeWheel && (
                             <span
                               className={cx(
-                                'absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-[10px] font-black tabular-nums shadow-[0_6px_20px_rgba(0,0,0,.45)]',
+                                'absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-md px-1.5 py-0.5 text-[9px] font-black tabular-nums shadow-[0_6px_20px_rgba(0,0,0,.45)]',
                                 net >= 0
                                   ? 'bg-acid text-[#041007]'
                                   : 'bg-[#ff4d6d] text-white',
@@ -8442,7 +8233,7 @@ function CaseModal({
                             </span>
                           )}
                           {jackpot && !isSold && !isFailed && (
-                            <span className="glyph-jackpot-ring pointer-events-none absolute inset-0 z-10 rounded-[18px] ring-2 ring-[#ffcf4d]/60" />
+                            <span className="glyph-jackpot-ring pointer-events-none absolute inset-0 z-10 rounded-xl ring-2 ring-[#ffcf4d]/60" />
                           )}
                           {jackpot && !isSold && !isFailed && <GlyphConfetti />}
                           {showUpgradeSuccess && (
