@@ -7106,6 +7106,98 @@ function CaseUpgradeWheel({ chance, roll, spinKey, duration, multiplier }) {
   )
 }
 
+function CaseRevealGrid({ results = [], shown = 0, caseData, accent = '#35ff87' }) {
+  const count = results.length
+  const gridClass =
+    count <= 1
+      ? 'grid-cols-1 max-w-[420px]'
+      : count === 2
+        ? 'grid-cols-2 max-w-[760px]'
+        : count <= 4
+          ? 'grid-cols-2 max-w-[980px] sm:grid-cols-4'
+          : 'grid-cols-2 max-w-[1220px] sm:grid-cols-3 lg:grid-cols-5'
+  const artClass =
+    count <= 2
+      ? 'h-[120px] sm:h-[150px]'
+      : count <= 4
+        ? 'h-[90px] sm:h-[110px]'
+        : 'h-[68px] sm:h-[84px]'
+
+  return (
+    <div className="relative flex min-h-[380px] flex-col justify-center overflow-hidden py-6">
+      <div className="pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(53,255,135,.12),transparent_66%)] blur-2xl" />
+      <div className="pointer-events-none absolute left-1/2 top-1/2 h-[340px] w-[340px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-acid/10" />
+
+      <div className="relative mb-4 flex items-center justify-center gap-2 text-[9px] font-black uppercase tracking-[0.16em] text-white/40">
+        <span className="live-dot h-1.5 w-1.5 rounded-full bg-acid" />
+        Кейс открывается
+        <span className="case-dots text-acid">
+          <i />
+          <i />
+          <i />
+        </span>
+      </div>
+
+      <div className={cx('relative mx-auto grid w-full gap-2 sm:gap-3', gridClass)}>
+        {results.map((item, index) => {
+          const meta = RARITY[item.rarity] || RARITY.Common
+          const visible = index < shown
+          const jackpot = caseData.price > 0 && item.price >= caseData.price * 2
+          return (
+            <div
+              key={item.instanceId || `${item.id}-${index}`}
+              className={cx(
+                'relative aspect-[7/5] overflow-hidden rounded-2xl border bg-[#0b120d]',
+                visible ? 'case-reveal-card' : 'opacity-0',
+                jackpot ? 'border-[#ffcf4d]/60 shadow-[0_0_34px_rgba(255,207,77,.16)]' : 'border-white/[0.08]',
+              )}
+            >
+              <span
+                className="absolute inset-x-0 top-0 z-10 h-1"
+                style={{ backgroundColor: meta.color }}
+              />
+              <div
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background: `radial-gradient(circle at 50% 18%, ${meta.color}18, transparent 62%)`,
+                }}
+              />
+              <SkinVisual
+                skin={item}
+                className={cx('relative w-full', artClass)}
+                showRarity={false}
+              />
+              <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#040905] via-[#040905]/88 to-transparent p-2 pt-7">
+                <div
+                  className="text-[6.5px] font-black uppercase tracking-[0.1em]"
+                  style={{ color: meta.color }}
+                >
+                  {meta.label}
+                </div>
+                <div className="truncate text-[10px] font-extrabold leading-tight text-white">
+                  {item.baseName || item.name}
+                </div>
+                <div className="mt-0.5 text-[8px] font-bold tabular-nums text-white/40">
+                  {formatPrice(item.price)}
+                </div>
+              </div>
+              {jackpot && (
+                <span className="absolute right-2 top-2 z-20 rounded-md bg-[#ffcf4d] px-1.5 py-0.5 text-[7px] font-black uppercase tracking-[0.06em] text-[#1a1204]">
+                  топ
+                </span>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      <div className="relative mt-4 text-center text-[8px] font-bold uppercase tracking-[0.12em] text-white/25">
+        {shown < count ? `Раскрыто ${shown} из ${count}` : 'Готово'}
+      </div>
+    </div>
+  )
+}
+
 function CaseModal({
   caseData,
   token,
@@ -7124,6 +7216,7 @@ function CaseModal({
   const [loading, setLoading] = useState(false)
   const [results, setResults] = useState(null)
   const [showResult, setShowResult] = useState(false)
+  const [reveal, setReveal] = useState(null)
   const [soldIds, setSoldIds] = useState([])
   const [selectedIds, setSelectedIds] = useState([])
   const [upgradeMultiplier, setUpgradeMultiplier] = useState(2)
@@ -7333,6 +7426,38 @@ function CaseModal({
     }
   }, [spinning, reels, duration, results])
 
+  useEffect(() => {
+    if (!reveal || reveal.shown >= reveal.total) return undefined
+    const timer = setTimeout(() => {
+      setReveal((previous) =>
+        previous
+          ? { ...previous, shown: Math.min(previous.total, previous.shown + 1) }
+          : previous,
+      )
+    }, reveal.shown === 0 ? 220 : 120)
+    return () => clearTimeout(timer)
+  }, [reveal])
+
+  useEffect(() => {
+    if (!reveal || reveal.shown < reveal.total) return undefined
+    const timer = setTimeout(() => {
+      setShowResult(true)
+      setReveal(null)
+      const best = (results || []).reduce((top, item) => {
+        const nextIndex = RARITY_ORDER.indexOf(item.rarity)
+        const topIndex = RARITY_ORDER.indexOf(top)
+        return nextIndex > topIndex ? item.rarity : top
+      }, 'Common')
+      const tier = dropProfitTier(
+        (results || []).map((item) => item.price),
+        caseData.price,
+      )
+      if (tier) playGlyphResult(tier)
+      else playCaseResult(best)
+    }, 450)
+    return () => clearTimeout(timer)
+  }, [reveal, results, caseData.price])
+
   useEffect(
     () => () => {
       if (stopSoundRef.current) stopSoundRef.current()
@@ -7349,6 +7474,7 @@ function CaseModal({
     setSelectedIds([])
     setUpgrading(false)
     resetUpgrade()
+    setReveal(null)
     setError('')
     setReels([makePreviewReel(caseData)])
   }
@@ -7364,6 +7490,7 @@ function CaseModal({
     setSelectedIds([])
     setUpgrading(false)
     resetUpgrade()
+    setReveal(null)
     try {
       const data = await apiRequest('/api/open-case', {
         method: 'POST',
@@ -7375,6 +7502,13 @@ function CaseModal({
         : [{ winner: data.winner, reel: data.reel }]
       onUpdate(data)
       const winners = openings.map((opening) => opening.winner)
+      if (winners.length > 1) {
+        setResults(winners)
+        setSelectedIds(winners.map((winner) => winner.instanceId))
+        setReveal({ total: winners.length, shown: 0 })
+        setReels([makePreviewReel(caseData)])
+        return
+      }
       const multiHorizontal = effectiveCount >= 2 && effectiveCount <= 5
       let nextReels
       if (multiHorizontal) {
@@ -7446,6 +7580,7 @@ function CaseModal({
     setSelectedIds([])
     setUpgrading(false)
     resetUpgrade()
+    setReveal(null)
     setError('')
     setReels([makePreviewReel(caseData)])
     trackRefs.current.forEach((track) => {
@@ -7718,7 +7853,7 @@ function CaseModal({
 
         <div className="no-scrollbar flex-1 overflow-y-auto">
           <div className="p-3 sm:p-5">
-            {caseData.price > 0 && !showResult && !spinning && (
+            {caseData.price > 0 && !showResult && !spinning && !reveal && (
               <div className="relative mb-3 overflow-hidden rounded-2xl border border-acid/12 bg-[#08120c] p-3 sm:p-4">
                 <div className="absolute inset-0 bg-grid-faint opacity-15" />
                 <div
@@ -7805,7 +7940,14 @@ function CaseModal({
 
             <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#060a07] p-3 sm:p-4">
               <div className="absolute inset-0 bg-grid-faint opacity-20" />
-              {!showResult && (
+              {reveal ? (
+                <CaseRevealGrid
+                  results={results || []}
+                  shown={reveal.shown}
+                  caseData={caseData}
+                  accent={accent}
+                />
+              ) : !showResult ? (
                 <>
               <div className="relative mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -7891,11 +8033,16 @@ function CaseModal({
                     return (
                       <div
                         key={`reel-${reelIndex}`}
-                        className="relative h-[142px] overflow-hidden rounded-xl border border-white/[0.06] sm:h-[160px]"
-                        ref={(node) => {
-                          viewportRefs.current[reelIndex] = node
-                        }}
+                        className="case-stage relative"
                       >
+                        <div className="pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(53,255,135,.12),transparent_66%)] blur-2xl" />
+                        <div className="pointer-events-none absolute left-1/2 top-1/2 h-[340px] w-[340px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-acid/10" />
+                        <div
+                          className="relative h-[180px] overflow-hidden rounded-xl border border-white/[0.06] sm:h-[200px]"
+                          ref={(node) => {
+                            viewportRefs.current[reelIndex] = node
+                          }}
+                        >
                         {multiMarkerCount > 1 ? (
                           <div className="pointer-events-none absolute inset-0 z-20">
                             {Array.from({ length: multiMarkerCount }).map((_, markerIndex) => (
@@ -7911,9 +8058,18 @@ function CaseModal({
                           </div>
                         ) : (
                           <>
-                            <div className="pointer-events-none absolute inset-y-0 left-1/2 z-20 w-px -translate-x-1/2 bg-acid/80 shadow-[0_0_12px_rgba(53,255,135,.85)]" />
-                            <div className="pointer-events-none absolute left-1/2 top-0 z-30 -translate-x-1/2 border-x-[6px] border-t-[7px] border-x-transparent border-t-acid" />
-                            <div className="pointer-events-none absolute bottom-0 left-1/2 z-30 -translate-x-1/2 border-x-[6px] border-b-[7px] border-x-transparent border-b-acid" />
+                            <div
+                              className="pointer-events-none absolute inset-y-0 left-1/2 z-20 w-px -translate-x-1/2"
+                              style={{ backgroundColor: accent, boxShadow: `0 0 14px ${accent}cc` }}
+                            />
+                            <div
+                              className="pointer-events-none absolute left-1/2 top-0 z-30 -translate-x-1/2 border-x-[6px] border-t-[7px] border-x-transparent"
+                              style={{ borderTopColor: accent }}
+                            />
+                            <div
+                              className="pointer-events-none absolute bottom-0 left-1/2 z-30 -translate-x-1/2 border-x-[6px] border-b-[7px] border-x-transparent"
+                              style={{ borderBottomColor: accent }}
+                            />
                           </>
                         )}
                         <div className="roulette-mask h-full">
@@ -7922,8 +8078,8 @@ function CaseModal({
                               trackRefs.current[reelIndex] = node
                             }}
                             className={cx(
-                              'flex h-full items-center gap-2 px-3',
-                              spinning && 'will-change-transform',
+                              'case-reel-track flex h-full items-center gap-2 px-3',
+                              spinning && 'is-spinning will-change-transform',
                             )}
                           >
                             {reel.map((skin, index) => {
@@ -7934,16 +8090,20 @@ function CaseModal({
                                 <div
                                   key={skin.reelId || `${skin.id}-${index}`}
                                   className={cx(
-                                    'relative w-[108px] shrink-0 overflow-hidden rounded-xl border bg-[#0b120d] transition duration-300 sm:w-[128px]',
+                                    'relative w-[128px] shrink-0 overflow-hidden rounded-xl border bg-[#0b120d] transition duration-300 sm:w-[150px]',
                                     isWinner
                                       ? 'result-glow scale-[1.04] border-acid/60'
                                       : 'border-white/[0.08]',
                                   )}
                                   style={!isWinner ? { borderColor: `${meta.color}20` } : undefined}
                                 >
+                                  <span
+                                    className="absolute inset-x-0 top-0 z-10 h-0.5"
+                                    style={{ backgroundColor: meta.color }}
+                                  />
                                   <SkinVisual
                                     skin={skin}
-                                    className="h-[70px] w-full sm:h-[82px]"
+                                    className="h-[86px] w-full sm:h-[104px]"
                                     showRarity={false}
                                   />
                                   <div className="p-2">
@@ -7980,6 +8140,18 @@ function CaseModal({
                         </div>
                         {spinning && (
                           <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,transparent,rgba(53,255,135,.045),transparent)]" />
+                        )}
+                        </div>
+                        {spinning && (
+                          <div className="relative mt-2 flex items-center justify-center gap-2 text-[8px] font-black uppercase tracking-[0.16em] text-white/35">
+                            <span className="live-dot h-1.5 w-1.5 rounded-full bg-acid" />
+                            Кейс открывается
+                            <span className="case-dots text-acid">
+                              <i />
+                              <i />
+                              <i />
+                            </span>
+                          </div>
                         )}
                       </div>
                     )
@@ -8043,9 +8215,9 @@ function CaseModal({
               </div>
               )}
                 </>
-              )}
+              ) : null}
 
-              {!showResult && (
+              {!showResult && !reveal && (
                 <div className="relative mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-2 text-[9px] text-white/30">
                     <Icon name="shield" size={13} className="text-acid/55" />
@@ -8432,7 +8604,7 @@ function CaseModal({
               )}
             </div>
 
-            {!showResult && !spinning && (
+            {!showResult && !spinning && !reveal && (
             <div className="mt-5">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                 <div>
