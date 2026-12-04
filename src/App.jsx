@@ -7383,6 +7383,7 @@ function CaseModal({
   const tracks = []
   const frames = []
   const delayStep = fast ? 40 : 90
+  const horizontal = reels.length === 1
   reels.forEach((reel, index) => {
     const track = trackRefs.current[index]
     const viewport = viewportRefs.current[index]
@@ -7392,23 +7393,24 @@ function CaseModal({
       flaggedIndex >= 0 ? flaggedIndex : Math.min(WINNER_INDEX, reel.length - 1)
     const target = track.children[winnerIndex]
     if (!target) return
-    const offset = Math.max(
-      0,
-      target.offsetTop + target.offsetHeight / 2 - viewport.clientHeight / 2,
-    )
+    const offset = horizontal
+      ? Math.max(0, target.offsetLeft + target.offsetWidth / 2 - viewport.clientWidth / 2)
+      : Math.max(0, target.offsetTop + target.offsetHeight / 2 - viewport.clientHeight / 2)
     track.style.transition = 'none'
     track.style.transitionDelay = '0ms'
     track.style.transform = 'translate3d(0,0,0)'
     void track.offsetWidth
-    tracks.push({ track, offset, delay: index * delayStep })
+    tracks.push({ track, offset, delay: index * delayStep, horizontal })
   })
   const stopSound = startSpinSound(duration, 'case')
   stopSoundRef.current = stopSound
   const frame = requestAnimationFrame(() => {
-    tracks.forEach(({ track, offset, delay }) => {
+    tracks.forEach(({ track, offset, delay, horizontal }) => {
       track.style.transition = `transform ${duration}ms ${REEL_EASING}`
       track.style.transitionDelay = `${delay}ms`
-      track.style.transform = `translate3d(0,-${offset}px,0)`
+      track.style.transform = horizontal
+        ? `translate3d(-${offset}px,0,0)`
+        : `translate3d(0,-${offset}px,0)`
     })
   })
   frames.push(frame)
@@ -7515,8 +7517,12 @@ function CaseModal({
       onUpdate(data)
       const winners = openings.map((opening) => opening.winner)
       const nextReels = openings.map((opening) => {
-        const strip = Array.isArray(opening.reel) ? opening.reel.slice(0, 38) : []
-        if (strip.length) return strip
+        const source = Array.isArray(opening.reel) ? opening.reel : []
+        const flagged = source.findIndex((item) => item.winner)
+        if (flagged >= 0) {
+          const start = Math.max(0, flagged - 34)
+          return source.slice(start, start + 38)
+        }
         return [{ ...opening.winner, winner: true }]
       })
       setReels(nextReels)
@@ -7956,37 +7962,67 @@ function CaseModal({
               </div>
 
               {spinning ? (
-                <div className={cx('mx-auto grid w-full gap-2 sm:gap-3', slotGridClass)}>
-                  {reels.map((reel, reelIndex) => (
-                    <div
-                      key={`slot-${reelIndex}`}
-                      className="relative h-[132px] overflow-hidden rounded-xl border border-white/[0.06] bg-[#0b120d] sm:h-[150px]"
-                      ref={(node) => {
-                        viewportRefs.current[reelIndex] = node
-                      }}
-                    >
+                reels.length === 1 ? (
+                  <div
+                    ref={(node) => {
+                      viewportRefs.current[0] = node
+                    }}
+                    className="relative h-[132px] overflow-hidden rounded-xl border border-white/[0.06] bg-[#0b120d] sm:h-[150px]"
+                  >
+                    <div className="pointer-events-none absolute inset-y-0 left-1/2 z-20 w-px -translate-x-1/2 bg-acid/70 shadow-[0_0_12px_rgba(53,255,135,.8)]" />
+                    <div className="pointer-events-none absolute left-1/2 top-0 z-30 -translate-x-1/2 border-x-[6px] border-t-[7px] border-x-transparent border-t-acid" />
+                    <div className="pointer-events-none absolute bottom-0 left-1/2 z-30 -translate-x-1/2 border-x-[6px] border-b-[7px] border-x-transparent border-b-acid" />
+                    <div className="roulette-mask h-full">
                       <div
                         ref={(node) => {
-                          trackRefs.current[reelIndex] = node
+                          trackRefs.current[0] = node
                         }}
-                        className={cx(
-                          'case-reel-track absolute inset-x-0 top-0',
-                          spinning && 'is-spinning will-change-transform',
-                        )}
+                        className="case-reel-track flex h-full items-center gap-2 px-3"
                       >
-                        {reel.map((skin, index) => (
+                        {reels[0].map((skin, index) => (
                           <div
-                            key={skin.reelId || `${reelIndex}-${index}`}
-                            className="h-[132px] sm:h-[150px]"
+                            key={skin.reelId || `single-${index}`}
+                            className="h-[132px] w-[190px] shrink-0 sm:h-[150px] sm:w-[220px]"
                           >
                             <CaseSlotCard skin={skin} />
                           </div>
                         ))}
                       </div>
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#040905]/45 via-transparent to-[#040905]/45" />
                     </div>
-                  ))}
-                </div>
+                  </div>
+                ) : (
+                  <div className={cx('mx-auto grid w-full gap-2 sm:gap-3', slotGridClass)}>
+                    {reels.map((reel, reelIndex) => (
+                      <div
+                        key={`slot-${reelIndex}`}
+                        className="relative h-[132px] overflow-hidden rounded-xl border border-white/[0.06] bg-[#0b120d] sm:h-[150px]"
+                        ref={(node) => {
+                          viewportRefs.current[reelIndex] = node
+                        }}
+                      >
+                        <div
+                          ref={(node) => {
+                            trackRefs.current[reelIndex] = node
+                          }}
+                          className={cx(
+                            'case-reel-track absolute inset-x-0 top-0',
+                            spinning && 'is-spinning will-change-transform',
+                          )}
+                        >
+                          {reel.map((skin, index) => (
+                            <div
+                              key={skin.reelId || `${reelIndex}-${index}`}
+                              className="h-[132px] sm:h-[150px]"
+                            >
+                              <CaseSlotCard skin={skin} />
+                            </div>
+                          ))}
+                        </div>
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#040905]/45 via-transparent to-[#040905]/45" />
+                      </div>
+                    ))}
+                  </div>
+                )
               ) : (
                 <CasePreviewGrid caseData={caseData} count={effectiveCount} accent={accent} />
               )}
