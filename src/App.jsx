@@ -5458,7 +5458,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
             <div className="pointer-events-none absolute right-0 top-0 h-72 w-72 rounded-full bg-acid/[0.045] blur-3xl" />
 
             <div className="relative flex flex-col">
-              <div className="order-3 lg:order-none">
+              <div className="order-2 lg:order-none">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <span className="flex h-5 w-5 items-center justify-center rounded-md border border-acid/20 bg-acid/[0.07] text-[9px] font-black text-acid">
@@ -5557,7 +5557,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
               )}
               </div>
 
-              <div className="order-1 mt-0 grid grid-cols-[minmax(0,1fr)_116px_minmax(0,1fr)] items-start gap-1.5 sm:gap-3 lg:order-none lg:mt-4 md:grid-cols-[minmax(0,1fr)_260px_minmax(0,1fr)] md:items-center md:gap-4">
+              <div className="order-1 mt-0 grid grid-cols-[minmax(0,1fr)_150px_minmax(0,1fr)] items-start gap-1.5 sm:grid-cols-[minmax(0,1fr)_190px_minmax(0,1fr)] sm:gap-3 lg:order-none lg:mt-4 md:grid-cols-[minmax(0,1fr)_260px_minmax(0,1fr)] md:items-center md:gap-4">
                 <div className="col-start-1 row-start-1 min-w-0">
                   <div className="mb-1.5 flex items-center justify-between gap-1">
                     <span className="text-[8px] font-black uppercase tracking-[0.14em] text-white/28">
@@ -5658,11 +5658,11 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                 </div>
 
                 <div className="col-start-2 row-start-1 flex min-w-0 flex-col items-center gap-1 sm:gap-2">
-                  <div className="relative h-[116px] w-[116px] max-w-full sm:h-[160px] sm:w-[160px] md:h-[260px] md:w-[260px]">
+                  <div className="relative h-[150px] w-[150px] max-w-full sm:h-[190px] sm:w-[190px] md:h-[260px] md:w-[260px]">
                     <div className="pointer-events-none absolute -inset-2 rounded-full bg-acid/[0.06] blur-xl md:-inset-4 md:blur-2xl" />
                     <div className="absolute inset-0 rounded-full border border-white/[0.07] bg-[#060b07] shadow-[inset_0_0_50px_rgba(0,0,0,.85)]" />
                     <div
-                      className="absolute inset-[4px] rounded-full sm:inset-[6px] md:inset-[8px]"
+                      className="absolute inset-[5px] rounded-full sm:inset-[7px] md:inset-[8px]"
                       style={{
                         background: chance
                           ? `conic-gradient(#35ff87 0deg ${displayChance * 3.6}deg, rgba(255,93,122,.24) ${displayChance * 3.6}deg 360deg)`
@@ -5670,7 +5670,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                         filter: chance ? 'drop-shadow(0 0 16px rgba(53,255,135,.16))' : 'none',
                       }}
                     />
-                    <div className="pointer-events-none absolute inset-[24px] rounded-full border border-white/[0.08] bg-[#080f0a] shadow-[inset_0_0_42px_rgba(0,0,0,.8)] sm:inset-[32px] md:inset-[44px]" />
+                    <div className="pointer-events-none absolute inset-[30px] rounded-full border border-white/[0.08] bg-[#080f0a] shadow-[inset_0_0_42px_rgba(0,0,0,.8)] sm:inset-[38px] md:inset-[44px]" />
 
                     {Array.from({ length: 40 }).map((_, tick) => (
                       <div
@@ -5688,11 +5688,11 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                       style={{ transform: 'rotate(0deg)', willChange: 'transform' }}
                     >
                       <div className="absolute left-1/2 top-0 flex -translate-x-1/2 justify-center">
-                        <span className="h-0 w-0 border-x-[5px] border-t-[10px] border-x-transparent border-t-[#f6fffb] drop-shadow-[0_0_8px_rgba(255,255,255,.7)] sm:border-x-[7px] sm:border-t-[13px] md:border-x-[8px] md:border-t-[15px]" />
+                        <span className="h-0 w-0 border-x-[6px] border-t-[12px] border-x-transparent border-t-[#f6fffb] drop-shadow-[0_0_8px_rgba(255,255,255,.7)] sm:border-x-[7px] sm:border-t-[13px] md:border-x-[8px] md:border-t-[15px]" />
                       </div>
                     </div>
 
-                    <div className="absolute inset-[24px] z-10 flex flex-col items-center justify-center overflow-hidden rounded-full text-center sm:inset-[32px] md:inset-[44px]">
+                    <div className="absolute inset-[30px] z-10 flex flex-col items-center justify-center overflow-hidden rounded-full text-center sm:inset-[38px] md:inset-[44px]">
                       <div className="pointer-events-none absolute inset-0 bg-grid-faint opacity-20" />
                       {upgrading ? (
                         <>
@@ -5709,7 +5709,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                           <span className="relative hidden text-[5.5px] font-black uppercase tracking-[0.16em] text-white/28 sm:block sm:text-[6px] sm:tracking-[0.2em] md:text-[7px]">
                             шанс успеха
                           </span>
-                          <span className="relative mt-0.5 font-display text-[18px] font-black leading-none tracking-[-0.07em] text-white sm:mt-1 sm:text-[26px] md:text-[42px]">
+                          <span className="relative mt-0.5 font-display text-[22px] font-black leading-none tracking-[-0.07em] text-white sm:mt-1 sm:text-[30px] md:text-[42px]">
                             {chance ? <AnimatedPercent value={chance} /> : '—'}
                           </span>
                           {baseItems.length && target ? (
@@ -5770,7 +5770,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                     type="button"
                     onClick={runUpgrade}
                     disabled={!baseItems.length || !target || upgrading}
-                    className="btn-acid group mt-1 w-full !px-1 !py-2 !text-[9px] uppercase tracking-[0.06em] disabled:shadow-none sm:mt-2 sm:!px-2 sm:!py-3.5 sm:!text-[11px] sm:tracking-[0.08em]"
+                    className="btn-acid group mt-1.5 w-full !px-1 !py-2.5 !text-[10px] uppercase tracking-[0.06em] disabled:shadow-none sm:mt-2 sm:!px-2 sm:!py-3.5 sm:!text-[11px] sm:tracking-[0.08em]"
                   >
                     {upgrading ? (
                       <>
@@ -5806,7 +5806,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                 </div>
               </div>
 
-              <div className="order-2 mt-3 sm:mt-5 lg:order-none">
+              <div className="order-3 mt-3 sm:mt-5 lg:order-none">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[8px] font-black uppercase tracking-[0.15em] text-white/30">
                     Быстрый подбор шанса
