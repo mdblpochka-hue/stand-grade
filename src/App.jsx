@@ -5096,9 +5096,22 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
   const [targetMaxPrice, setTargetMaxPrice] = useState('')
   const [targetLimit, setTargetLimit] = useState(120)
   const [shopOpen, setShopOpen] = useState(true)
+  const [inventoryPage, setInventoryPage] = useState(0)
   const [spin, setSpin] = useState(null)
   const needleRef = useRef(null)
   const duration = fast ? ANIM_MS_FAST : ANIM_MS_NORMAL
+
+  const INVENTORY_PAGE_SIZE = 20
+  const inventoryPages = Math.max(1, Math.ceil(inventory.length / INVENTORY_PAGE_SIZE))
+  const safeInventoryPage = Math.min(inventoryPage, inventoryPages - 1)
+  const pagedInventory = inventory.slice(
+    safeInventoryPage * INVENTORY_PAGE_SIZE,
+    (safeInventoryPage + 1) * INVENTORY_PAGE_SIZE,
+  )
+
+  useEffect(() => {
+    setInventoryPage((page) => Math.min(page, inventoryPages - 1))
+  }, [inventoryPages])
 
   const baseItems = useMemo(
     () =>
@@ -5489,8 +5502,9 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
               </div>
 
               {inventory.length ? (
+                <>
                 <div className="mt-3 grid grid-cols-4 gap-1.5 sm:gap-2 sm:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6">
-                  {inventory.map((item) => {
+                  {pagedInventory.map((item) => {
                     const meta = RARITY[item.rarity] || RARITY.Common
                     const selected = baseIds.includes(item.instanceId)
                     const selectedIndex = baseIds.indexOf(item.instanceId)
@@ -5507,9 +5521,11 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                             : 'border-white/[0.07] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.04]',
                         )}
                       >
-                        <SkinVisual skin={item} className="h-14 w-full sm:h-[74px]" showRarity={false} />
+                        <SkinVisual skin={item} className="h-16 w-full sm:h-[74px]" showRarity={false} />
                         <div className="p-1.5 sm:p-2">
-                          <div className="truncate text-[7px] font-bold text-white/72 sm:text-[8px]">{item.name}</div>
+                          <div className="line-clamp-2 text-[7px] font-bold leading-tight text-white/78 sm:text-[8px]">
+                            {item.baseName || item.name}
+                          </div>
                           <div className="mt-0.5 flex items-center justify-between gap-1 sm:mt-1">
                             <span
                               className="hidden truncate text-[6.5px] font-black uppercase tracking-[0.06em] sm:inline"
@@ -5517,7 +5533,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                             >
                               {meta.label}
                             </span>
-                            <span className="shrink-0 text-[8px] font-extrabold tabular-nums text-white/34">
+                            <span className="shrink-0 text-[7px] font-extrabold tabular-nums text-white/40 sm:text-[8px]">
                               {formatPrice(item.price)}
                             </span>
                           </div>
@@ -5531,6 +5547,51 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                     )
                   })}
                 </div>
+                {inventoryPages > 1 && (
+                  <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setInventoryPage((page) => Math.max(0, page - 1))}
+                      disabled={safeInventoryPage <= 0}
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/[0.08] text-[10px] text-white/55 transition hover:border-acid/30 hover:text-acid disabled:opacity-25"
+                      aria-label="Предыдущая страница"
+                    >
+                      ←
+                    </button>
+                    <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
+                      {Array.from({ length: inventoryPages }).map((_, page) => (
+                        <button
+                          key={page}
+                          type="button"
+                          onClick={() => setInventoryPage(page)}
+                          className={cx(
+                            'h-6 min-w-6 rounded-md border px-1.5 text-[8px] font-black tabular-nums transition',
+                            safeInventoryPage === page
+                              ? 'border-acid/40 bg-acid/[0.12] text-acid'
+                              : 'border-white/[0.07] bg-white/[0.025] text-white/35 hover:text-white/70',
+                          )}
+                        >
+                          {page + 1}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="shrink-0 text-[7px] font-bold tabular-nums text-white/28">
+                      {safeInventoryPage + 1}/{inventoryPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInventoryPage((page) => Math.min(inventoryPages - 1, page + 1))
+                      }
+                      disabled={safeInventoryPage >= inventoryPages - 1}
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/[0.08] text-[10px] text-white/55 transition hover:border-acid/30 hover:text-acid disabled:opacity-25"
+                      aria-label="Следующая страница"
+                    >
+                      →
+                    </button>
+                  </div>
+                )}
+                </>
               ) : (
                 <div className="mt-3 flex flex-col items-start gap-2 rounded-xl border border-dashed border-white/10 bg-white/[0.02] p-4">
                   <div className="text-[11px] font-bold text-white/50">Инвентарь пуст</div>
@@ -5746,7 +5807,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                     )}
                   </div>
 
-                  <div className="hidden items-center gap-3 text-[7px] font-black uppercase tracking-[0.1em] sm:flex">
+                  <div className="mt-1 flex items-center gap-2 text-[6px] font-black uppercase tracking-[0.08em] sm:mt-0 sm:gap-3 sm:text-[7px] sm:tracking-[0.1em]">
                     {chance ? (
                       <>
                         <span className="flex items-center gap-1 text-acid/80">
