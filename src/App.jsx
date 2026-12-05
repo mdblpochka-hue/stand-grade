@@ -1644,7 +1644,7 @@ function MobileDock({
 }) {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.07] bg-[#080d09]/95 backdrop-blur-xl xl:hidden">
-      <div className="safe-bottom grid grid-cols-8 px-1 pb-1 pt-1.5">
+      <div className="safe-bottom no-scrollbar flex gap-0.5 overflow-x-auto px-1 pb-1 pt-1.5">
         {[
           { id: 'cases', label: 'Кейсы', icon: 'box' },
           { id: 'glyphs', label: 'Глифы', icon: 'cards' },
@@ -1664,7 +1664,7 @@ function MobileDock({
               else onNavigate(item.id)
             }}
             className={cx(
-              'relative flex flex-col items-center gap-1 rounded-xl py-2 text-[7.5px] font-extrabold uppercase tracking-[0.06em] transition active:bg-white/[0.04]',
+              'relative flex min-w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[7.5px] font-extrabold uppercase tracking-[0.04em] transition active:bg-white/[0.04]',
               activeSection === item.id ? 'bg-acid/[0.08] text-acid' : 'text-white/36',
             )}
           >
@@ -3379,7 +3379,7 @@ function ProbabilityWheel({ chance = 35, roll = null, size = 230, duration = 110
 
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <div className="pointer-events-none absolute -inset-4 rounded-full bg-acid/[0.06] blur-2xl" />
+      <div className="pointer-events-none absolute -inset-2 rounded-full bg-acid/[0.06] blur-xl md:-inset-4 md:blur-2xl" />
       <div className="absolute inset-0 rounded-full border border-white/[0.08] bg-[#060b07] shadow-[inset_0_0_60px_rgba(0,0,0,.85)]" />
       <div
         className="absolute rounded-full transition-[background] duration-300"
@@ -3407,7 +3407,7 @@ function ProbabilityWheel({ chance = 35, roll = null, size = 230, duration = 110
       ))}
       <div
         ref={needleRef}
-        className="pointer-events-none absolute inset-0 z-20"
+        className="pointer-events-none absolute inset-0 z-20 origin-top scale-[0.55] sm:scale-75 md:scale-100"
         style={{ transform: 'rotate(0deg)', willChange: 'transform' }}
       >
         <div className="absolute left-1/2 top-[4px] flex -translate-x-1/2 flex-col items-center">
@@ -5368,7 +5368,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
         <div className="pointer-events-none absolute -right-24 top-8 h-72 w-72 rounded-full bg-lime/[0.075] blur-[110px]" />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-acid/60 to-transparent" />
 
-        <div className="relative flex flex-col gap-5 px-4 pt-5 sm:px-6 sm:pt-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="relative hidden flex-col gap-5 px-4 pt-5 sm:px-6 sm:pt-6 lg:flex lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="live-dot h-1.5 w-1.5 rounded-full bg-acid" />
@@ -5384,10 +5384,10 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                 </span>
               )}
             </div>
-            <h2 className="mt-2.5 font-display text-[30px] font-black leading-[0.95] tracking-[-0.055em] text-white sm:text-[46px]">
+            <h2 className="mt-2.5 font-display text-[22px] font-black leading-[0.95] tracking-[-0.055em] text-white sm:text-[46px]">
               АПГРЕЙД <span className="text-gradient">СКИНОВ</span>
             </h2>
-            <p className="mt-2 max-w-2xl text-[11px] leading-relaxed text-white/40 sm:text-[12px]">
+            <p className="mt-2 hidden max-w-2xl text-[11px] leading-relaxed text-white/40 sm:block sm:text-[12px]">
               Главная арена {ACTIVE_GAME === 'cs2' ? 'CS2 DROP' : 'STAND GRADE'}: объединяй до {UPGRADE_MAX_ITEMS} скинов и меняй их на более
               дорогой предмет, запускай колесо шанса и забирай профит. Расчёт фиксируется на сервере и не
               подменяется клиентом.
@@ -5430,7 +5430,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
               </span>
             </button>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="hidden gap-2 sm:grid sm:grid-cols-3">
               <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-2.5 py-2.5">
                 <div className="text-[7px] font-black uppercase tracking-[0.14em] text-white/28">Цели</div>
                 <div className="mt-1 font-display text-[16px] font-black tabular-nums tracking-[-0.04em] text-white">
@@ -5453,11 +5453,12 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
           </div>
         </div>
 
-        <div className="relative mt-5 grid gap-x-6 gap-y-5 border-t border-white/[0.06] px-4 pb-5 pt-5 sm:px-6 sm:pb-6 sm:pt-6 lg:grid-cols-[1.12fr_.88fr]">
+        <div className="relative mt-0 grid gap-x-6 gap-y-5 border-t-0 border-white/[0.06] px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-6 lg:mt-5 lg:border-t lg:pt-6 lg:grid-cols-[1.12fr_.88fr]">
           <div className="relative min-w-0 lg:border-r lg:border-white/[0.06] lg:pr-6">
             <div className="pointer-events-none absolute right-0 top-0 h-72 w-72 rounded-full bg-acid/[0.045] blur-3xl" />
 
-            <div className="relative">
+            <div className="relative flex flex-col">
+              <div className="order-3 lg:order-none">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <span className="flex h-5 w-5 items-center justify-center rounded-md border border-acid/20 bg-acid/[0.07] text-[9px] font-black text-acid">
@@ -5488,7 +5489,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
               </div>
 
               {inventory.length ? (
-                <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6">
+                <div className="mt-3 grid grid-cols-4 gap-1.5 sm:gap-2 sm:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6">
                   {inventory.map((item) => {
                     const meta = RARITY[item.rarity] || RARITY.Common
                     const selected = baseIds.includes(item.instanceId)
@@ -5506,12 +5507,12 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                             : 'border-white/[0.07] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.04]',
                         )}
                       >
-                        <SkinVisual skin={item} className="h-16 w-full sm:h-[74px]" showRarity={false} />
-                        <div className="p-2">
-                          <div className="truncate text-[8px] font-bold text-white/72">{item.name}</div>
-                          <div className="mt-1 flex items-center justify-between gap-1">
+                        <SkinVisual skin={item} className="h-14 w-full sm:h-[74px]" showRarity={false} />
+                        <div className="p-1.5 sm:p-2">
+                          <div className="truncate text-[7px] font-bold text-white/72 sm:text-[8px]">{item.name}</div>
+                          <div className="mt-0.5 flex items-center justify-between gap-1 sm:mt-1">
                             <span
-                              className="truncate text-[6.5px] font-black uppercase tracking-[0.06em]"
+                              className="hidden truncate text-[6.5px] font-black uppercase tracking-[0.06em] sm:inline"
                               style={{ color: meta.color }}
                             >
                               {meta.label}
@@ -5554,9 +5555,10 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                   </div>
                 </div>
               )}
+              </div>
 
-              <div className="mt-4 grid grid-cols-2 items-stretch gap-2 sm:mt-5 sm:gap-3 md:grid-cols-[minmax(0,1fr)_260px_minmax(0,1fr)] md:items-center md:gap-4">
-                <div className="min-w-0 md:col-start-1 md:row-start-1">
+              <div className="order-1 mt-0 grid grid-cols-[minmax(0,1fr)_116px_minmax(0,1fr)] items-start gap-1.5 sm:gap-3 lg:order-none lg:mt-4 md:grid-cols-[minmax(0,1fr)_260px_minmax(0,1fr)] md:items-center md:gap-4">
+                <div className="col-start-1 row-start-1 min-w-0">
                   <div className="mb-1.5 flex items-center justify-between gap-1">
                     <span className="text-[8px] font-black uppercase tracking-[0.14em] text-white/28">
                       Отдаёте · {baseItems.length}/{UPGRADE_MAX_ITEMS}
@@ -5573,11 +5575,11 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                       className="relative overflow-hidden rounded-xl border bg-black/25 sm:rounded-2xl"
                       style={{ borderColor: `${RARITY[base.rarity].color}38` }}
                     >
-                      <SkinVisual skin={base} className="h-24 w-full sm:h-32" showRarity={false} />
+                      <SkinVisual skin={base} className="h-[58px] w-full sm:h-24 md:h-32" showRarity={false} />
                       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#040804] via-[#040804]/80 to-transparent p-2 pt-7 sm:p-2.5 sm:pt-8">
-                        <div className="truncate text-[10px] font-extrabold text-white sm:text-[11px]">{base.name}</div>
+                        <div className="truncate text-[7px] font-extrabold leading-tight text-white sm:text-[10px] md:text-[11px]">{base.name}</div>
                         <div className="mt-0.5 flex items-center justify-between gap-1">
-                          <span className="text-[9px] font-bold tabular-nums text-white/42">{formatPrice(baseTotal)}</span>
+                          <span className="text-[7px] font-bold tabular-nums text-white/42 sm:text-[9px]">{formatPrice(baseTotal)}</span>
                           <span
                             className="hidden truncate text-[6.5px] font-black uppercase tracking-[0.08em] sm:block"
                             style={{ color: RARITY[base.rarity].color }}
@@ -5593,7 +5595,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                         {baseItems.slice(0, 4).map((item) => (
                           <div
                             key={item.instanceId}
-                            className="relative h-[44px] overflow-hidden rounded-lg border border-white/[0.06] sm:h-[54px]"
+                            className="relative h-[30px] overflow-hidden rounded-lg border border-white/[0.06] sm:h-[44px] md:h-[54px]"
                           >
                             <SkinVisual skin={item} className="h-full w-full" showRarity={false} />
                           </div>
@@ -5612,16 +5614,17 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                       </div>
                     </div>
                   ) : (
-                    <div className="flex h-[142px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-white/[0.015] px-2 text-center sm:h-[168px] sm:rounded-2xl">
-                      <Icon name="box" size={18} className="text-white/15" />
-                      <span className="text-[9px] leading-tight text-white/25">
+                    <div className="flex h-[112px] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/10 bg-white/[0.015] px-1.5 text-center sm:h-[150px] sm:gap-2 sm:rounded-2xl md:h-[168px]">
+                      <Icon name="box" size={14} className="text-white/15 sm:hidden" />
+                      <Icon name="box" size={18} className="hidden text-white/15 sm:block" />
+                      <span className="text-[7px] leading-tight text-white/25 sm:text-[9px]">
                         Выберите до {UPGRADE_MAX_ITEMS} предметов
                       </span>
                     </div>
                   )}
                 </div>
 
-                <div className="min-w-0 md:col-start-3 md:row-start-1">
+                <div className="col-start-3 row-start-1 min-w-0">
                   <div className="mb-1.5 flex items-center justify-between gap-1">
                     <span className="text-[8px] font-black uppercase tracking-[0.14em] text-white/28">Получаете</span>
                     {target && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: RARITY[target.rarity].color }} />}
@@ -5631,11 +5634,11 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                       className="relative overflow-hidden rounded-xl border bg-black/25 sm:rounded-2xl"
                       style={{ borderColor: `${RARITY[target.rarity].color}45` }}
                     >
-                      <SkinVisual skin={target} className="h-24 w-full sm:h-32" showRarity={false} />
+                      <SkinVisual skin={target} className="h-[58px] w-full sm:h-24 md:h-32" showRarity={false} />
                       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#040804] via-[#040804]/80 to-transparent p-2 pt-7 sm:p-2.5 sm:pt-8">
-                        <div className="truncate text-[10px] font-extrabold text-white sm:text-[11px]">{target.name}</div>
+                        <div className="truncate text-[7px] font-extrabold leading-tight text-white sm:text-[10px] md:text-[11px]">{target.name}</div>
                         <div className="mt-0.5 flex items-center justify-between gap-1">
-                          <span className="text-[9px] font-bold tabular-nums text-white/42">{formatPrice(target.price)}</span>
+                          <span className="text-[7px] font-bold tabular-nums text-white/42 sm:text-[9px]">{formatPrice(target.price)}</span>
                           <span
                             className="hidden truncate text-[6.5px] font-black uppercase tracking-[0.08em] sm:block"
                             style={{ color: RARITY[target.rarity].color }}
@@ -5646,19 +5649,20 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                       </div>
                     </div>
                   ) : (
-                    <div className="flex h-[142px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-white/[0.015] px-2 text-center sm:h-[168px] sm:rounded-2xl">
-                      <Icon name="crown" size={18} className="text-white/15" />
-                      <span className="text-[9px] leading-tight text-white/25">Выберите цель дороже</span>
+                    <div className="flex h-[112px] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/10 bg-white/[0.015] px-1.5 text-center sm:h-[150px] sm:gap-2 sm:rounded-2xl md:h-[168px]">
+                      <Icon name="crown" size={14} className="text-white/15 sm:hidden" />
+                      <Icon name="crown" size={18} className="hidden text-white/15 sm:block" />
+                      <span className="text-[7px] leading-tight text-white/25 sm:text-[9px]">Выберите цель дороже</span>
                     </div>
                   )}
                 </div>
 
-                <div className="col-span-2 flex flex-col items-center gap-2 md:col-span-1 md:col-start-2 md:row-start-1">
-                  <div className="relative h-[252px] w-[252px] max-w-full sm:h-[260px] sm:w-[260px]">
-                    <div className="pointer-events-none absolute -inset-4 rounded-full bg-acid/[0.06] blur-2xl" />
+                <div className="col-start-2 row-start-1 flex min-w-0 flex-col items-center gap-1 sm:gap-2">
+                  <div className="relative h-[116px] w-[116px] max-w-full sm:h-[160px] sm:w-[160px] md:h-[260px] md:w-[260px]">
+                    <div className="pointer-events-none absolute -inset-2 rounded-full bg-acid/[0.06] blur-xl md:-inset-4 md:blur-2xl" />
                     <div className="absolute inset-0 rounded-full border border-white/[0.07] bg-[#060b07] shadow-[inset_0_0_50px_rgba(0,0,0,.85)]" />
                     <div
-                      className="absolute inset-[8px] rounded-full"
+                      className="absolute inset-[4px] rounded-full sm:inset-[6px] md:inset-[8px]"
                       style={{
                         background: chance
                           ? `conic-gradient(#35ff87 0deg ${displayChance * 3.6}deg, rgba(255,93,122,.24) ${displayChance * 3.6}deg 360deg)`
@@ -5666,7 +5670,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                         filter: chance ? 'drop-shadow(0 0 16px rgba(53,255,135,.16))' : 'none',
                       }}
                     />
-                    <div className="pointer-events-none absolute inset-[44px] rounded-full border border-white/[0.08] bg-[#080f0a] shadow-[inset_0_0_42px_rgba(0,0,0,.8)]" />
+                    <div className="pointer-events-none absolute inset-[24px] rounded-full border border-white/[0.08] bg-[#080f0a] shadow-[inset_0_0_42px_rgba(0,0,0,.8)] sm:inset-[32px] md:inset-[44px]" />
 
                     {Array.from({ length: 40 }).map((_, tick) => (
                       <div
@@ -5674,7 +5678,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                         className="pointer-events-none absolute inset-0"
                         style={{ transform: `rotate(${tick * 9}deg)` }}
                       >
-                        <span className="absolute left-1/2 top-[10px] h-2 w-px -translate-x-1/2 bg-[#041007]/45" />
+                        <span className="absolute left-1/2 top-[5px] h-1.5 w-px -translate-x-1/2 bg-[#041007]/45 sm:top-[7px] sm:h-2 md:top-[10px]" />
                       </div>
                     ))}
 
@@ -5683,49 +5687,48 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                       className="pointer-events-none absolute inset-0 z-20"
                       style={{ transform: 'rotate(0deg)', willChange: 'transform' }}
                     >
-                      <div className="absolute left-1/2 top-[3px] flex -translate-x-1/2 flex-col items-center">
-                        <span className="h-0 w-0 border-x-[8px] border-t-[15px] border-x-transparent border-t-[#f6fffb] drop-shadow-[0_0_10px_rgba(255,255,255,.7)]" />
-                        <span className="h-2 w-[2px] rounded-full bg-[#f6fffb]/70" />
+                      <div className="absolute left-1/2 top-0 flex -translate-x-1/2 justify-center">
+                        <span className="h-0 w-0 border-x-[5px] border-t-[10px] border-x-transparent border-t-[#f6fffb] drop-shadow-[0_0_8px_rgba(255,255,255,.7)] sm:border-x-[7px] sm:border-t-[13px] md:border-x-[8px] md:border-t-[15px]" />
                       </div>
                     </div>
 
-                    <div className="absolute inset-[44px] z-10 flex flex-col items-center justify-center overflow-hidden rounded-full text-center">
+                    <div className="absolute inset-[24px] z-10 flex flex-col items-center justify-center overflow-hidden rounded-full text-center sm:inset-[32px] md:inset-[44px]">
                       <div className="pointer-events-none absolute inset-0 bg-grid-faint opacity-20" />
                       {upgrading ? (
                         <>
-                          <span className="spin-ring relative h-8 w-8 rounded-full border-2 border-acid/15 border-t-acid" />
-                          <span className="relative mt-2 text-[8px] font-black uppercase tracking-[0.18em] text-acid/75">
+                          <span className="spin-ring relative h-5 w-5 rounded-full border-2 border-acid/15 border-t-acid sm:h-8 sm:w-8" />
+                          <span className="relative mt-1 text-[6px] font-black uppercase tracking-[0.14em] text-acid/75 sm:mt-2 sm:text-[8px] sm:tracking-[0.18em]">
                             Крутим
                           </span>
-                          <span className="relative mt-0.5 text-[6.5px] font-bold uppercase tracking-[0.1em] text-white/22">
+                          <span className="relative mt-0.5 hidden text-[6.5px] font-bold uppercase tracking-[0.1em] text-white/22 sm:block">
                             шанс решает сервер
                           </span>
                         </>
                       ) : (
                         <>
-                          <span className="relative text-[7px] font-black uppercase tracking-[0.2em] text-white/28">
+                          <span className="relative hidden text-[5.5px] font-black uppercase tracking-[0.16em] text-white/28 sm:block sm:text-[6px] sm:tracking-[0.2em] md:text-[7px]">
                             шанс успеха
                           </span>
-                          <span className="relative mt-1 font-display text-[36px] font-black leading-none tracking-[-0.07em] text-white sm:text-[42px]">
+                          <span className="relative mt-0.5 font-display text-[18px] font-black leading-none tracking-[-0.07em] text-white sm:mt-1 sm:text-[26px] md:text-[42px]">
                             {chance ? <AnimatedPercent value={chance} /> : '—'}
                           </span>
                           {baseItems.length && target ? (
-                            <span className="relative mt-1.5 flex items-center gap-1 rounded-full border border-acid/15 bg-acid/[0.06] px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.08em] text-acid/80">
+                            <span className="relative mt-1.5 hidden items-center gap-1 rounded-full border border-acid/15 bg-acid/[0.06] px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.08em] text-acid/80 sm:flex">
                               <Icon name="trending" size={9} />
                               {profit > 0 ? `+${formatPrice(profit)}` : 'профит'}
                             </span>
                           ) : (
-                            <span className="relative mt-1 text-[7px] font-bold uppercase tracking-[0.08em] text-white/24">
+                            <span className="relative mt-0.5 hidden text-[7px] font-bold uppercase tracking-[0.08em] text-white/24 sm:block">
                               выберите скин и цель
                             </span>
                           )}
                           {multiplier > 1 && (
-                            <span className="relative mt-1 text-[7px] font-black uppercase tracking-[0.12em] text-lime/60">
+                            <span className="relative mt-1 hidden text-[7px] font-black uppercase tracking-[0.12em] text-lime/60 sm:block">
                               множитель ×{multiplier.toFixed(multiplier >= 10 ? 0 : 1)}
                             </span>
                           )}
                           {guaranteedCharges > 0 && baseItems.length && target && (
-                            <span className="relative mt-1 text-[7px] font-black uppercase tracking-[0.08em] text-[#e2c7ff]">
+                            <span className="relative mt-1 hidden text-[7px] font-black uppercase tracking-[0.08em] text-[#e2c7ff] sm:block">
                               ⚡ гарантированный успех · осталось {guaranteedCharges}
                             </span>
                           )}
@@ -5743,7 +5746,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                     )}
                   </div>
 
-                  <div className="flex items-center gap-3 text-[7px] font-black uppercase tracking-[0.1em]">
+                  <div className="hidden items-center gap-3 text-[7px] font-black uppercase tracking-[0.1em] sm:flex">
                     {chance ? (
                       <>
                         <span className="flex items-center gap-1 text-acid/80">
@@ -5767,7 +5770,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                     type="button"
                     onClick={runUpgrade}
                     disabled={!baseItems.length || !target || upgrading}
-                    className="btn-acid group mt-2 w-full !px-2 !py-3.5 !text-[11px] uppercase tracking-[0.08em] disabled:shadow-none"
+                    className="btn-acid group mt-1 w-full !px-1 !py-2 !text-[9px] uppercase tracking-[0.06em] disabled:shadow-none sm:mt-2 sm:!px-2 sm:!py-3.5 sm:!text-[11px] sm:tracking-[0.08em]"
                   >
                     {upgrading ? (
                       <>
@@ -5777,18 +5780,21 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                     ) : (
                       <>
                         <Icon name="refresh" size={15} strokeWidth={2.6} />
-                        {target
-                          ? `Апгрейд за ${baseItems.length ? formatPrice(baseTotal + boost) : ''}`
-                          : 'Выберите цель'}
+                        <span className="sm:hidden">Апгрейд</span>
+                        <span className="hidden sm:inline">
+                          {target
+                            ? `Апгрейд за ${baseItems.length ? formatPrice(baseTotal + boost) : ''}`
+                            : 'Выберите цель'}
+                        </span>
                         {target && (
-                          <span className="text-[9px] font-black text-[#041007]/55">
+                          <span className="hidden text-[9px] font-black text-[#041007]/55 sm:inline">
                             {displayChance.toFixed(displayChance >= 10 ? 0 : 1)}%
                           </span>
                         )}
                       </>
                     )}
                   </button>
-                  <div className="mt-1 flex items-center justify-center gap-1.5 text-center text-[7.5px] font-semibold text-white/22">
+                  <div className="mt-1 hidden items-center justify-center gap-1.5 text-center text-[7.5px] font-semibold text-white/22 sm:flex">
                     <Icon name="alert" size={9} className="text-white/18" />
                     При провале предметы сгорают
                   </div>
@@ -5800,7 +5806,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                 </div>
               </div>
 
-              <div className="mt-4 sm:mt-5">
+              <div className="order-2 mt-3 sm:mt-5 lg:order-none">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[8px] font-black uppercase tracking-[0.15em] text-white/30">
                     Быстрый подбор шанса
