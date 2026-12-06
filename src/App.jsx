@@ -3086,19 +3086,19 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast }) {
                             </div>
                             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#040905]/90 via-[#040905]/5 to-[#040905]/50" />
                             <div className="relative flex h-full flex-col p-2 sm:p-2.5">
-                              <div className="flex justify-center">
-                                <span className="rounded-md border border-white/[0.12] bg-black/45 px-2 py-0.5 text-[10px] font-black tabular-nums text-white/85 backdrop-blur-sm">
+                              <div className="flex flex-col items-center gap-1 px-4 sm:px-5">
+                                <span className="max-w-full truncate rounded-md border border-white/[0.12] bg-black/45 px-1.5 py-0.5 text-[9px] font-black tabular-nums text-white/85 backdrop-blur-sm sm:px-2 sm:text-[10px]">
                                   {formatPrice(skin.price)}
                                 </span>
+                                {!dropItem.failed && !upgradePhase && (
+                                  <span
+                                    title={`Шанс x${upgradeMultiplier}`}
+                                    className="rounded-md border border-white/[0.14] bg-black/50 px-1.5 py-0.5 text-[6.5px] font-black tabular-nums text-white/65 backdrop-blur-sm sm:text-[7px]"
+                                  >
+                                    <AnimatedPercent value={chance} decimals={2} />
+                                  </span>
+                                )}
                               </div>
-                              {!dropItem.failed && !upgradePhase && (
-                                <span
-                                  title={`Шанс x${upgradeMultiplier}`}
-                                  className="absolute left-2 top-2 rounded-md border border-white/[0.14] bg-black/50 px-1.5 py-0.5 text-[7px] font-black tabular-nums text-white/65 backdrop-blur-sm"
-                                >
-                                  <AnimatedPercent value={chance} decimals={2} />
-                                </span>
-                              )}
                               <div className="mt-auto text-center">
                                 <div className="text-[7px] font-black uppercase tracking-[0.18em] text-white/45">
                                   {skin.weapon || meta.label}
@@ -3407,12 +3407,11 @@ function ProbabilityWheel({ chance = 35, roll = null, size = 230, duration = 110
       ))}
       <div
         ref={needleRef}
-        className="pointer-events-none absolute inset-0 z-20 origin-top scale-[0.55] sm:scale-75 md:scale-100"
+        className="pointer-events-none absolute inset-0 z-20"
         style={{ transform: 'rotate(0deg)', willChange: 'transform' }}
       >
-        <div className="absolute left-1/2 top-[4px] flex -translate-x-1/2 flex-col items-center">
-          <span className="h-0 w-0 border-x-[8px] border-t-[15px] border-x-transparent border-t-[#f6fffb] drop-shadow-[0_0_10px_rgba(255,255,255,.7)]" />
-          <span className="h-2 w-[2px] rounded-full bg-[#f6fffb]/70" />
+        <div className="absolute left-1/2 top-[3px] flex -translate-x-1/2 justify-center sm:top-[5px]">
+          <span className="h-0 w-0 border-x-[5px] border-t-[10px] border-x-transparent border-t-[#f6fffb] drop-shadow-[0_0_8px_rgba(255,255,255,.7)] sm:border-x-[7px] sm:border-t-[13px]" />
         </div>
       </div>
       <div
@@ -6743,7 +6742,7 @@ function Footer({ onHistory, onNavigate, onStore }) {
 /*  Toasts & loading                                                   */
 /* ------------------------------------------------------------------ */
 
-function ToastStack({ toasts }) {
+function ToastStack({ toasts, onDismiss }) {
   return (
     <div className="pointer-events-none fixed bottom-20 right-3 z-[80] flex w-[min(350px,calc(100vw-24px))] flex-col gap-2 lg:bottom-5 lg:right-5">
       {toasts.map((toast) => {
@@ -6765,12 +6764,20 @@ function ToastStack({ toasts }) {
             >
               <Icon name={toast.type === 'error' ? 'alert' : toast.type === 'info' ? 'info' : 'check'} size={14} />
             </span>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="text-[9px] font-black uppercase tracking-[0.12em]" style={{ color: tone }}>
                 {toast.title}
               </div>
               <div className="mt-0.5 text-[10px] font-semibold leading-relaxed text-white/60">{toast.message}</div>
             </div>
+            <button
+              type="button"
+              onClick={() => onDismiss?.(toast.id)}
+              aria-label="Закрыть сообщение"
+              className="-mr-1 -mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white/35 transition hover:bg-white/[0.06] hover:text-white/80"
+            >
+              <Icon name="x" size={13} />
+            </button>
           </div>
         )
       })}
@@ -10630,6 +10637,10 @@ export default function App() {
     }, 4200)
   }, [])
 
+  const dismissToast = useCallback((id) => {
+    setToasts((previous) => previous.filter((toast) => toast.id !== id))
+  }, [])
+
   useEffect(() => {
     if (!token) {
       setBooting(false)
@@ -10930,7 +10941,7 @@ export default function App() {
     return (
       <>
         <LoginScreen onLogin={handleLogin} onRegister={handleRegister} notice={notice} />
-        <ToastStack toasts={toasts} />
+        <ToastStack toasts={toasts} onDismiss={dismissToast} />
       </>
     )
   }
@@ -11088,7 +11099,7 @@ export default function App() {
         activeSection={activeSection}
       />
 
-      <ToastStack toasts={toasts} />
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
       {activeCase && (
         <CaseModal
