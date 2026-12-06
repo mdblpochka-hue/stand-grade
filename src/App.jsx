@@ -2358,6 +2358,10 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast }) {
     96,
     Math.min(320, cardWidthFromGrid, cardWidthFromHeight),
   )
+  const cardWheelSize = Math.max(96, Math.min(170, Math.round(cardWidth * 0.72)))
+  const cardWheelChanceFont = Math.max(10, Math.round(cardWheelSize * 0.1))
+  const cardWheelLabelFont = Math.max(6, Math.round(cardWheelSize * 0.055))
+  const cardWheelMultiplierFont = Math.max(7, Math.round(cardWheelSize * 0.065))
 
   useEffect(() => {
     setSelectedDropIds((previous) => {
@@ -3124,7 +3128,7 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast }) {
                                       ? result?.roll ?? null
                                       : null
                                   }
-                                  size={Math.max(96, Math.min(170, Math.round(cardWidth * 0.72)))}
+                                  size={cardWheelSize}
                                   duration={upgradeDuration}
                                   spinKey={
                                     result
@@ -3132,13 +3136,22 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast }) {
                                       : dropItem.id + '-idle'
                                   }
                                 >
-                                  <span className="text-[6px] font-black uppercase tracking-[0.14em] text-white/40">
-                                    Шанс успеха
+                                  <span
+                                    className="whitespace-nowrap font-black uppercase leading-tight tracking-[0.08em] text-white/40"
+                                    style={{ fontSize: cardWheelLabelFont }}
+                                  >
+                                    Шанс
                                   </span>
-                                  <span className="mt-0.5 font-display text-[16px] font-black leading-none text-white">
+                                  <span
+                                    className="mt-0.5 max-w-full whitespace-nowrap font-display font-black leading-none tracking-[-0.06em] text-white"
+                                    style={{ fontSize: cardWheelChanceFont }}
+                                  >
                                     <AnimatedPercent value={chance} decimals={2} />
                                   </span>
-                                  <span className="mt-1 rounded border border-white/[0.14] bg-black/40 px-1.5 py-0.5 text-[7px] font-bold text-white/65">
+                                  <span
+                                    className="mt-0.5 rounded border border-white/[0.14] bg-black/40 px-1 py-0.5 font-bold leading-none text-white/65"
+                                    style={{ fontSize: cardWheelMultiplierFont }}
+                                  >
                                     x{upgradeMultiplier}.00
                                   </span>
                                 </ProbabilityWheel>
@@ -3416,7 +3429,7 @@ function ProbabilityWheel({ chance = 35, roll = null, size = 230, duration = 110
       </div>
       <div
         className="absolute z-10 flex flex-col items-center justify-center overflow-hidden rounded-full text-center"
-        style={{ inset: innerInset }}
+        style={{ inset: innerInset, WebkitTextSizeAdjust: 'none', textSizeAdjust: 'none' }}
       >
         <div className="pointer-events-none absolute inset-0 bg-grid-faint opacity-20" />
         {children || (
@@ -7166,13 +7179,22 @@ function CaseUpgradeWheel({ chance, roll, spinKey, duration, multiplier }) {
         duration={duration}
         spinKey={spinKey}
       >
-        <span className="text-[6px] font-black uppercase tracking-[0.14em] text-white/40">
-          Шанс успеха
+        <span
+          className="whitespace-nowrap font-black uppercase leading-tight tracking-[0.08em] text-white/40"
+          style={{ fontSize: Math.max(6, Math.round(size * 0.055)) }}
+        >
+          Шанс
         </span>
-        <span className="mt-0.5 font-display text-[15px] font-black leading-none text-white">
+        <span
+          className="mt-0.5 max-w-full whitespace-nowrap font-display font-black leading-none tracking-[-0.06em] text-white"
+          style={{ fontSize: Math.max(10, Math.round(size * 0.1)) }}
+        >
           <AnimatedPercent value={chance} decimals={2} />
         </span>
-        <span className="mt-1 rounded border border-white/[0.14] bg-black/40 px-1.5 py-0.5 text-[7px] font-bold text-white/65">
+        <span
+          className="mt-0.5 rounded border border-white/[0.14] bg-black/40 px-1 py-0.5 font-bold leading-none text-white/65"
+          style={{ fontSize: Math.max(7, Math.round(size * 0.065)) }}
+        >
           x{multiplier}.00
         </span>
       </ProbabilityWheel>
