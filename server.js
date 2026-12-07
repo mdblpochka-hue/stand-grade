@@ -87,6 +87,8 @@ const MAX_ACCOUNTS_PER_PERSON = Number(process.env.MAX_ACCOUNTS_PER_PERSON || 2)
 const DEVICE_COOKIE = 'sg_device'
 const DEVICE_COOKIE_MAX_AGE = 365 * 24 * 60 * 60
 const UPGRADE_EDGE = 0.9
+const UPGRADE_MIN_CHANCE = 1
+const UPGRADE_MAX_PRICE_RATIO = 100
 const COMPENSATION_MIN = 0.05
 const COMPENSATION_MAX = 0.1
 const UPGRADE_MAX_ITEMS = 7
@@ -4256,15 +4258,31 @@ app.post('/api/upgrade', auth, (req, res) => {
     })
   }
 
+  if (targetSkin.price > baseTotal * UPGRADE_MAX_PRICE_RATIO) {
+    return sendError(
+      res,
+      400,
+      'TARGET_TOO_EXPENSIVE',
+      `Цель дороже x${UPGRADE_MAX_PRICE_RATIO} от суммы предметов — выберите цель дешевле`,
+    )
+  }
+
+  const rawChance = ((baseTotal + boost) / targetSkin.price) * 90
+  if (rawChance < UPGRADE_MIN_CHANCE) {
+    return sendError(
+      res,
+      400,
+      'CHANCE_TOO_LOW',
+      `Минимальный шанс апгрейда — ${UPGRADE_MIN_CHANCE}%. Выберите цель дешевле или добавьте доплату`,
+    )
+  }
+
   const guaranteedLeft = Math.max(
     0,
     Math.trunc(Number(user.guaranteedUpgrades) || 0),
   )
   const guaranteed = guaranteedLeft > 0
-  const chance = Math.min(
-    90,
-    Math.max(1, Math.round(((baseTotal + boost) / targetSkin.price) * 90 * 100) / 100),
-  )
+  const chance = Math.min(90, Math.round(rawChance * 100) / 100)
   const roll = crypto.randomInt(0, 10000) / 100
   const won = guaranteed || roll < chance
   if (guaranteed) user.guaranteedUpgrades = guaranteedLeft - 1

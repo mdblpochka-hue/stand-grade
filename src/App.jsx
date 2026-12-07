@@ -99,6 +99,8 @@ const ANIM_MS_NORMAL = 3500
 const ANIM_MS_FAST = 500
 const UPGRADE_EDGE = 0.9
 const UPGRADE_MAX_ITEMS = 7
+const UPGRADE_MIN_CHANCE = 1
+const UPGRADE_MAX_PRICE_RATIO = 100
 const REEL_EASING = 'cubic-bezier(.52,.02,.08,1)'
 const WINNER_INDEX = 34
 const OPEN_COUNTS = [1, 2, 3, 4, 5, 10]
@@ -5174,6 +5176,18 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
     () => (baseItems.length ? catalog.filter((skin) => skin.price > baseTotal) : []),
     [baseItems, baseTotal, catalog],
   )
+  const isTargetAllowed = useCallback(
+    (skin) => {
+      if (!skin || !baseTotal) return false
+      if (skin.price > baseTotal * UPGRADE_MAX_PRICE_RATIO) return false
+      return (baseTotal / skin.price) * 90 >= UPGRADE_MIN_CHANCE
+    },
+    [baseTotal],
+  )
+  const validTargets = useMemo(
+    () => higherTargets.filter((skin) => isTargetAllowed(skin)),
+    [higherTargets, isTargetAllowed],
+  )
   const filteredTargets = useMemo(() => {
     const normalized = targetQuery.trim().toLowerCase()
     const min = targetMinPrice ? Number(targetMinPrice) : 0
@@ -5209,15 +5223,12 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
   )
   const chance =
     baseItems.length && target
-      ? Math.min(
-          90,
-          Math.max(1, Math.round(((baseTotal + boost) / target.price) * 90 * 100) / 100),
-        )
+      ? Math.min(90, Math.round(((baseTotal + boost) / target.price) * 90 * 100) / 100)
       : 0
   const displayChance = useAnimatedNumber(chance, 420)
   const naturalChance =
     baseItems.length && target
-      ? Math.min(90, Math.max(1, Math.round((baseTotal / target.price) * 90 * 100) / 100))
+      ? Math.min(90, Math.round((baseTotal / target.price) * 90 * 100) / 100)
       : 0
   const profit =
     baseItems.length && target ? Math.round((target.price - baseTotal - boost) * 100) / 100 : 0
@@ -5247,10 +5258,10 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
       if (targetId) setTargetId(null)
       return
     }
-    if (!higherTargets.some((skin) => skin.id === targetId)) {
-      setTargetId(higherTargets[0]?.id || null)
+    if (!validTargets.some((skin) => skin.id === targetId)) {
+      setTargetId(validTargets[0]?.id || null)
     }
-  }, [baseItems.length, higherTargets, targetId])
+  }, [baseItems.length, validTargets, targetId])
 
   useLayoutEffect(() => {
     if (!spin) return undefined
@@ -5334,6 +5345,15 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
 
   function chooseTarget(skin) {
     if (upgrading) return
+    if (!isTargetAllowed(skin)) {
+      onToast(
+        skin.price > baseTotal * UPGRADE_MAX_PRICE_RATIO
+          ? `Цель дороже x${UPGRADE_MAX_PRICE_RATIO} от суммы предметов — выберите цель дешевле`
+          : `Минимальный шанс апгрейда — ${UPGRADE_MIN_CHANCE}%. Выберите цель дешевле`,
+        'error',
+      )
+      return
+    }
     setTargetId(skin.id)
     setBoost(0)
     setCustomChance('')
@@ -5394,6 +5414,21 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
 
   async function runUpgrade() {
     if (!baseItems.length || !target || upgrading) return
+    const finalChance = ((baseTotal + boost) / target.price) * 90
+    if (target.price > baseTotal * UPGRADE_MAX_PRICE_RATIO) {
+      onToast(
+        `Цель дороже x${UPGRADE_MAX_PRICE_RATIO} от суммы предметов — выберите цель дешевле`,
+        'error',
+      )
+      return
+    }
+    if (finalChance < UPGRADE_MIN_CHANCE) {
+      onToast(
+        `Минимальный шанс апгрейда — ${UPGRADE_MIN_CHANCE}%. Выберите цель дешевле или добавьте доплату`,
+        'error',
+      )
+      return
+    }
     unlockAudio()
     setUpgrading(true)
     setError('')
@@ -6044,7 +6079,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
               <span className="text-[9px] font-semibold text-white/24">
                 {higherTargets.length
                   ? filteredTargets.length === higherTargets.length
-                    ? `${higherTargets.length} доступно`
+                    ? `${validTargets.length} доступно`
                     : `${filteredTargets.length} из ${higherTargets.length}`
                   : 'нет целей'}
               </span>
@@ -6074,21 +6109,27 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
               className="mt-2"
             />
 
+            <div className="mt-2 flex items-center gap-1.5 text-[7px] font-semibold leading-tight text-white/28">
+              <Icon name="info" size={9} className="shrink-0 text-white/20" />
+              Цель — не дороже x{UPGRADE_MAX_PRICE_RATIO} от суммы предметов · шанс не ниже{' '}
+              {UPGRADE_MIN_CHANCE}%
+            </div>
+
             {higherTargets.length ? (
               <div className="no-scrollbar mt-3 grid max-h-[480px] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 lg:grid-cols-2 2xl:grid-cols-3">
                 {visibleTargets.map((skin) => {
                   const meta = RARITY[skin.rarity] || RARITY.Common
                   const selected = targetId === skin.id
+                  const allowed = isTargetAllowed(skin)
+                  const overPrice =
+                    baseItems.length > 0 && skin.price > baseTotal * UPGRADE_MAX_PRICE_RATIO
                   const targetChance = baseItems.length
-                    ? Math.min(
-                        90,
-                        Math.max(
-                          1,
-                          Math.round(
-                            ((baseTotal + (selected ? boost : 0)) / skin.price) * 90 * 100,
-                          ) / 100,
-                        ),
-                      )
+                    ? Math.round(
+                        Math.min(
+                          90,
+                          ((baseTotal + (selected ? boost : 0)) / skin.price) * 90,
+                        ) * 100,
+                      ) / 100
                     : 0
                   return (
                     <button
@@ -6097,19 +6138,28 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                       data-sound="item"
                       onClick={() => chooseTarget(skin)}
                       disabled={upgrading}
+                      title={
+                        allowed
+                          ? `Шанс успеха: ${targetChance}%`
+                          : overPrice
+                            ? `Цель дороже x${UPGRADE_MAX_PRICE_RATIO} от суммы предметов`
+                            : `Минимальный шанс апгрейда — ${UPGRADE_MIN_CHANCE}%`
+                      }
                       className={cx(
                         'group relative overflow-hidden rounded-xl border text-left transition duration-200 disabled:cursor-not-allowed disabled:opacity-60',
                         selected
                           ? 'border-acid/50 bg-acid/[0.06] shadow-[0_0_28px_rgba(53,255,135,.1)]'
-                          : 'border-white/[0.07] bg-white/[0.022] hover:-translate-y-0.5 hover:border-white/[0.18] hover:bg-white/[0.04]',
+                          : allowed
+                            ? 'border-white/[0.07] bg-white/[0.022] hover:-translate-y-0.5 hover:border-white/[0.18] hover:bg-white/[0.04]'
+                            : 'border-[#ff6d85]/15 bg-[#ff5d7a]/[0.025] opacity-70 hover:border-[#ff6d85]/30',
                       )}
                     >
                       <SkinVisual skin={skin} className="h-[64px] w-full sm:h-[72px]" showRarity={false} />
                       <span
                         className="absolute right-1.5 top-1.5 rounded-md border px-1.5 py-0.5 text-[7px] font-black tabular-nums backdrop-blur"
                         style={{
-                          color: meta.color,
-                          borderColor: `${meta.color}33`,
+                          color: allowed ? meta.color : '#ff8b9e',
+                          borderColor: allowed ? `${meta.color}33` : 'rgba(255,93,122,.28)',
                           backgroundColor: 'rgba(4,8,5,.62)',
                         }}
                       >
