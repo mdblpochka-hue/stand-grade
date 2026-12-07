@@ -415,3 +415,17 @@ export function playCoin() {
   tone({ freq: 880, duration: 0.09, type: 'square', gain: 0.02 })
   tone({ freq: 1318.5, duration: 0.16, type: 'square', gain: 0.018, delay: 0.07 })
 }
+
+/** Короткий щелчок для обычных кнопок интерфейса. */
+export function playUiClick() {
+  if (!enabled) return
+  tone({ freq: 920, slideTo: 640, duration: 0.045, type: 'square', gain: 0.018 })
+  tone({ freq: 1840, duration: 0.02, type: 'sine', gain: 0.007, delay: 0.004 })
+}
+
+/** Мягкий «поп» при выборе предмета в инвентаре, крафте или апгрейде. */
+export function playItemSelect() {
+  if (!enabled) return
+  tone({ freq: 560, slideTo: 840, duration: 0.085, type: 'triangle', gain: 0.03 })
+  tone({ freq: 1120, duration: 0.11, type: 'sine', gain: 0.016, delay: 0.05 })
+}

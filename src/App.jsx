@@ -16,6 +16,8 @@ import {
   playCoin,
   playGlyphResult,
   playGlyphSkip,
+  playItemSelect,
+  playUiClick,
   playUpgradeResult,
   setSoundEnabled,
   startSpinSound,
@@ -2772,6 +2774,7 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast }) {
               key={deck.id}
               role="button"
               tabIndex={0}
+              data-sound="item"
               onClick={() => openDeck(deck)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
@@ -3064,6 +3067,7 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast }) {
                           <button
                             key={`${dropItem.id}-${dropItem.rollId || 'x'}`}
                             type="button"
+                            data-sound="item"
                             style={{
                               animationDelay: skipping
                                 ? `${index * 18}ms`
@@ -3716,6 +3720,7 @@ function CraftSection({ user, token, onUpdate, onToast }) {
                     <button
                       key={item.instanceId}
                       type="button"
+                      data-sound="item"
                       onClick={() => toggleItem(item)}
                       disabled={blocked}
                       className={cx(
@@ -5548,6 +5553,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                       <button
                         key={item.instanceId}
                         type="button"
+                        data-sound="item"
                         onClick={() => chooseBase(item)}
                         disabled={upgrading}
                         className={cx(
@@ -6087,6 +6093,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                     <button
                       key={skin.id}
                       type="button"
+                      data-sound="item"
                       onClick={() => chooseTarget(skin)}
                       disabled={upgrading}
                       className={cx(
@@ -6540,6 +6547,7 @@ function InventorySection({ user, onSell, onSellMany, onWithdraw }) {
                   role={selectMode ? 'button' : undefined}
                   tabIndex={selectMode ? 0 : undefined}
                   aria-pressed={selectMode ? selected : undefined}
+                  data-sound={selectMode ? 'item' : undefined}
                   onClick={selectMode ? () => toggleSelect(item) : undefined}
                   onKeyDown={
                     selectMode
@@ -8280,6 +8288,7 @@ function CaseModal({
                         <button
                           key={item.instanceId}
                           type="button"
+                          data-sound="item"
                           onClick={() => toggleCaseSelect(item.instanceId)}
                           disabled={
                             isSold ||
@@ -10670,6 +10679,28 @@ export default function App() {
       window.removeEventListener('pointerdown', unlock, { capture: true })
       window.removeEventListener('keydown', unlock, { capture: true })
     }
+  }, [])
+
+  // Озвучиваем нажатия кнопок и выбор предметов делегированно,
+  // чтобы не добавлять отдельный onClick в каждый компонент.
+  useEffect(() => {
+    const handleClick = (event) => {
+      if (event.defaultPrevented) return
+      const target =
+        event.target instanceof Element
+          ? event.target.closest('button, [role="button"], [role="switch"]')
+          : null
+      if (!target) return
+      if (target.disabled || target.getAttribute('aria-disabled') === 'true') return
+      if (target.dataset.sound === 'none') return
+      if (target.dataset.sound === 'item') {
+        playItemSelect()
+        return
+      }
+      playUiClick()
+    }
+    document.addEventListener('click', handleClick)
+    return () => document.removeEventListener('click', handleClick)
   }, [])
 
   const pushToast = useCallback((message, type = 'success', title) => {
