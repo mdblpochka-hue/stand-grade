@@ -3128,6 +3128,7 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast }) {
                                       ? result?.roll ?? null
                                       : null
                                   }
+                                  guaranteed={Boolean(result?.guaranteed && result?.won)}
                                   size={cardWheelSize}
                                   duration={upgradeDuration}
                                   spinKey={
@@ -3368,22 +3369,48 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast }) {
 /*  Probability wheel for glyph upgrades                              */
 /* ------------------------------------------------------------------ */
 
-function ProbabilityWheel({ chance = 35, roll = null, size = 230, duration = 1100, spinKey, children }) {
+// The chance arc starts at the bottom (6 o'clock) and grows up both
+// sides, so the needle has to use the same orientation for its landing.
+function rollToNeedleAngle(roll, chance) {
+  const rollPercent = Math.max(0, Math.min(100, Number(roll) || 0))
+  const chancePercent = Math.max(0, Math.min(100, Number(chance) || 0))
+  const greenDeg = chancePercent * 3.6
+  if (chancePercent > 0 && rollPercent < chancePercent) {
+    return 180 - greenDeg / 2 + greenDeg * (rollPercent / chancePercent)
+  }
+  const failLen = 360 - greenDeg
+  const ratio =
+    chancePercent < 100 ? (rollPercent - chancePercent) / (100 - chancePercent) : 0
+  return 180 + greenDeg / 2 + failLen * ratio
+}
+
+function pickNeedleAngle(won, chance) {
+  const chancePercent = Math.max(0, Math.min(100, Number(chance) || 0))
+  const greenDeg = chancePercent * 3.6
+  const ratio = 0.18 + Math.random() * 0.64
+  if (!greenDeg) return 180
+  return won
+    ? 180 - greenDeg / 2 + greenDeg * ratio
+    : 180 + greenDeg / 2 + (360 - greenDeg) * ratio
+}
+
+function ProbabilityWheel({ chance = 35, roll = null, guaranteed = false, size = 230, duration = 1100, spinKey, children }) {
   const needleRef = useRef(null)
 
   useEffect(() => {
     const node = needleRef.current
     if (!node || roll === null || roll === undefined) return undefined
     node.style.transition = 'none'
-    node.style.transform = 'rotate(0deg)'
+    node.style.transform = 'rotate(180deg)'
     void node.offsetWidth
     const spins = duration <= 600 ? 2 : 6
+    const targetAngle = guaranteed ? pickNeedleAngle(true, chance) : rollToNeedleAngle(roll, chance)
     const frame = requestAnimationFrame(() => {
       node.style.transition = `transform ${duration}ms ${REEL_EASING}`
-      node.style.transform = `rotate(${360 * spins + Number(roll) * 3.6}deg)`
+      node.style.transform = `rotate(${360 * spins + targetAngle}deg)`
     })
     return () => cancelAnimationFrame(frame)
-  }, [roll, duration, spinKey])
+  }, [roll, chance, guaranteed, duration, spinKey])
 
   const green = Math.max(0, Math.min(100, Number(chance) || 0))
   const animatedGreen = useAnimatedNumber(green, 420)
@@ -3421,7 +3448,7 @@ function ProbabilityWheel({ chance = 35, roll = null, size = 230, duration = 110
       <div
         ref={needleRef}
         className="pointer-events-none absolute inset-0 z-20"
-        style={{ transform: 'rotate(0deg)', willChange: 'transform' }}
+        style={{ transform: 'rotate(180deg)', willChange: 'transform' }}
       >
         <div className="absolute left-1/2 top-[3px] flex -translate-x-1/2 justify-center sm:top-[5px]">
           <span className="h-0 w-0 border-x-[5px] border-t-[10px] border-x-transparent border-t-[#f6fffb] drop-shadow-[0_0_8px_rgba(255,255,255,.7)] sm:border-x-[7px] sm:border-t-[13px]" />
@@ -5224,7 +5251,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
     const needle = needleRef.current
     if (!needle) return undefined
     needle.style.transition = 'none'
-    needle.style.transform = 'rotate(0deg)'
+    needle.style.transform = 'rotate(180deg)'
     void needle.offsetWidth
     const stopSound = startSpinSound(duration, 'upgrade')
     const frame = requestAnimationFrame(() => {
@@ -5257,7 +5284,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
     setSpin(null)
     if (needleRef.current) {
       needleRef.current.style.transition = 'none'
-      needleRef.current.style.transform = 'rotate(0deg)'
+      needleRef.current.style.transform = 'rotate(180deg)'
     }
   }
 
@@ -5372,11 +5399,8 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
         body: { instanceIds: baseIds, targetSkinId: target.id, boost },
       })
       const serverChance = Math.max(0, Math.min(100, Number(data.chance) || 0))
-      const winDeg = serverChance * 3.6
       const won = Boolean(data.won)
-      const sectorSize = won ? winDeg : 360 - winDeg
-      const landing = (won ? 0 : winDeg) + sectorSize * (0.18 + Math.random() * 0.64)
-      setSpin({ angle: 360 * (fast ? 2 : 6) + landing, data })
+      setSpin({ angle: 360 * (fast ? 2 : 6) + pickNeedleAngle(won, serverChance), data })
     } catch (requestError) {
       setError(requestError.message)
       setUpgrading(false)
@@ -5758,7 +5782,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                     <div
                       ref={needleRef}
                       className="pointer-events-none absolute inset-0 z-20"
-                      style={{ transform: 'rotate(0deg)', willChange: 'transform' }}
+                      style={{ transform: 'rotate(180deg)', willChange: 'transform' }}
                     >
                       <div className="absolute left-1/2 top-0 flex -translate-x-1/2 justify-center">
                         <span className="h-0 w-0 border-x-[6px] border-t-[12px] border-x-transparent border-t-[#f6fffb] drop-shadow-[0_0_8px_rgba(255,255,255,.7)] sm:border-x-[7px] sm:border-t-[13px] md:border-x-[8px] md:border-t-[15px]" />
@@ -7150,7 +7174,7 @@ function useEscape(callback, active = true) {
   }, [callback, active])
 }
 
-function CaseUpgradeWheel({ chance, roll, spinKey, duration, multiplier }) {
+function CaseUpgradeWheel({ chance, roll, spinKey, duration, multiplier, guaranteed = false }) {
   const ref = useRef(null)
   const [size, setSize] = useState(120)
   useLayoutEffect(() => {
@@ -7175,6 +7199,7 @@ function CaseUpgradeWheel({ chance, roll, spinKey, duration, multiplier }) {
       <ProbabilityWheel
         chance={chance}
         roll={roll}
+        guaranteed={guaranteed}
         size={size}
         duration={duration}
         spinKey={spinKey}
@@ -8331,6 +8356,7 @@ function CaseModal({
                                   ? upgradeResult?.roll ?? null
                                   : null
                               }
+                              guaranteed={Boolean(upgradeResult?.guaranteed)}
                               spinKey={
                                 upgradeResult
                                   ? `${item.instanceId}-${String(upgradeResult.roll)}`
