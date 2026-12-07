@@ -14,6 +14,7 @@ import {
   isSoundEnabled,
   playCaseResult,
   playCoin,
+  playError,
   playGlyphResult,
   playGlyphSkip,
   playItemSelect,
@@ -6921,6 +6922,7 @@ function LoginScreen({ onLogin, onRegister, notice }) {
       const action = isRegister ? onRegister : onLogin
       await action({ username, password })
     } catch (loginError) {
+      playError()
       setError(loginError.message || (isRegister ? 'Не удалось создать аккаунт' : 'Не удалось войти'))
     } finally {
       setLoading(false)
@@ -10704,6 +10706,7 @@ export default function App() {
   }, [])
 
   const pushToast = useCallback((message, type = 'success', title) => {
+    if (type === 'error') playError()
     const id = ++toastIdRef.current
     const defaultTitle =
       type === 'error' ? 'Ошибка' : type === 'info' ? 'Информация' : 'Готово'

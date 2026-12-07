@@ -17,6 +17,8 @@ const sfxLoading = new Map()
 
 let audioContext = null
 let enabled = true
+let lastResultSoundAt = 0
+let lastErrorAt = 0
 
 try {
   enabled = localStorage.getItem(SOUND_KEY) !== 'off'
@@ -161,6 +163,7 @@ export function startSpinSound(duration, variant = 'case') {
 
 export function playCaseResult(rarity = 'Common') {
   if (!enabled) return
+  lastResultSoundAt = Date.now()
   const order = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Arcane', 'Nameless']
   const cs2Tiers = {
     'Consumer Grade': 0,
@@ -195,6 +198,7 @@ export function playCaseResult(rarity = 'Common') {
  */
 export function playUpgradeResult(won) {
   if (!enabled) return
+  lastResultSoundAt = Date.now()
   if (!won) {
     playUpgradeLoseSound()
     return
@@ -380,6 +384,7 @@ export function playGlyphSkip() {
  */
 export function playGlyphResult(tier = 'loss') {
   if (!enabled) return
+  lastResultSoundAt = Date.now()
   if (tier === 'jackpot') {
     const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98]
     notes.forEach((freq, index) => {
@@ -434,6 +439,7 @@ function nextPitch(spread, previous) {
 /** Короткий щелчок для обычных кнопок интерфейса. */
 export function playUiClick() {
   if (!enabled) return
+  if (Date.now() - lastErrorAt < 120) return
   const pitch = nextPitch(0.045, lastUiPitch)
   lastUiPitch = pitch
   const fall = 0.64 + Math.random() * 0.12
@@ -446,6 +452,7 @@ export function playUiClick() {
 /** Мягкий «поп» при выборе предмета в инвентаре, крафте или апгрейде. */
 export function playItemSelect() {
   if (!enabled) return
+  if (Date.now() - lastErrorAt < 120) return
   const pitch = nextPitch(0.06, lastItemPitch)
   lastItemPitch = pitch
   const freq = 560 * pitch
@@ -454,4 +461,16 @@ export function playItemSelect() {
   const delay = 0.045 + Math.random() * 0.012
   tone({ freq, slideTo: freq * lift, duration: 0.08 + Math.random() * 0.02, type: 'triangle', gain: 0.03 })
   tone({ freq: freq * shimmer, duration: 0.1 + Math.random() * 0.025, type: 'sine', gain: 0.016, delay })
+}
+
+/** Низкий короткий сигнал ошибки — не похож на клик или выбор предмета. */
+export function playError() {
+  if (!enabled) return
+  // Если только что отыграл звук результата (например, проигрыш апгрейда),
+  // не накладываем сверху ещё один сигнал.
+  if (Date.now() - lastResultSoundAt < 700) return
+  lastErrorAt = Date.now()
+  const pitch = 1 + (Math.random() * 2 - 1) * 0.03
+  tone({ freq: 240 * pitch, slideTo: 168 * pitch, duration: 0.16, type: 'sawtooth', gain: 0.026 })
+  tone({ freq: 182 * pitch, slideTo: 118 * pitch, duration: 0.2, type: 'triangle', gain: 0.022, delay: 0.07 })
 }
