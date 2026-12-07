@@ -3398,7 +3398,7 @@ function ProbabilityWheel({ chance = 35, roll = null, size = 230, duration = 110
         className="absolute rounded-full transition-[background] duration-300"
         style={{
           inset: 8,
-          background: `conic-gradient(#35ff87 0deg ${animatedGreen * 3.6}deg, rgba(255,93,122,.3) ${animatedGreen * 3.6}deg 360deg)`,
+          background: `conic-gradient(from ${180 - animatedGreen * 1.8}deg, #35ff87 0deg ${animatedGreen * 3.6}deg, rgba(255,93,122,.3) ${animatedGreen * 3.6}deg 360deg)`,
           filter: green ? 'drop-shadow(0 0 16px rgba(53,255,135,.16))' : 'none',
         }}
       />
@@ -5738,7 +5738,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                       className="absolute inset-[5px] rounded-full sm:inset-[7px] md:inset-[8px]"
                       style={{
                         background: chance
-                          ? `conic-gradient(#35ff87 0deg ${displayChance * 3.6}deg, rgba(255,93,122,.24) ${displayChance * 3.6}deg 360deg)`
+                          ? `conic-gradient(from ${180 - displayChance * 1.8}deg, #35ff87 0deg ${displayChance * 3.6}deg, rgba(255,93,122,.24) ${displayChance * 3.6}deg 360deg)`
                           : 'conic-gradient(rgba(255,255,255,.07) 0deg 360deg)',
                         filter: chance ? 'drop-shadow(0 0 16px rgba(53,255,135,.16))' : 'none',
                       }}
