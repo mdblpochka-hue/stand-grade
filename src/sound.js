@@ -416,16 +416,42 @@ export function playCoin() {
   tone({ freq: 1318.5, duration: 0.16, type: 'square', gain: 0.018, delay: 0.07 })
 }
 
+let lastUiPitch = 1
+let lastItemPitch = 1
+
+// Подбирает новую высоту так, чтобы два одинаковых действия подряд
+// не звучали точной копией друг друга.
+function nextPitch(spread, previous) {
+  let pitch = previous
+  const minDelta = spread * 0.35
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    pitch = 1 + (Math.random() * 2 - 1) * spread
+    if (Math.abs(pitch - previous) >= minDelta) break
+  }
+  return pitch
+}
+
 /** Короткий щелчок для обычных кнопок интерфейса. */
 export function playUiClick() {
   if (!enabled) return
-  tone({ freq: 920, slideTo: 640, duration: 0.045, type: 'square', gain: 0.018 })
-  tone({ freq: 1840, duration: 0.02, type: 'sine', gain: 0.007, delay: 0.004 })
+  const pitch = nextPitch(0.045, lastUiPitch)
+  lastUiPitch = pitch
+  const fall = 0.64 + Math.random() * 0.12
+  const shimmer = 1.85 + Math.random() * 0.3
+  const freq = 920 * pitch
+  tone({ freq, slideTo: freq * fall, duration: 0.04 + Math.random() * 0.012, type: 'square', gain: 0.018 })
+  tone({ freq: freq * shimmer, duration: 0.018 + Math.random() * 0.008, type: 'sine', gain: 0.007, delay: 0.004 })
 }
 
 /** Мягкий «поп» при выборе предмета в инвентаре, крафте или апгрейде. */
 export function playItemSelect() {
   if (!enabled) return
-  tone({ freq: 560, slideTo: 840, duration: 0.085, type: 'triangle', gain: 0.03 })
-  tone({ freq: 1120, duration: 0.11, type: 'sine', gain: 0.016, delay: 0.05 })
+  const pitch = nextPitch(0.06, lastItemPitch)
+  lastItemPitch = pitch
+  const freq = 560 * pitch
+  const lift = 1.38 + Math.random() * 0.18
+  const shimmer = 1.88 + Math.random() * 0.24
+  const delay = 0.045 + Math.random() * 0.012
+  tone({ freq, slideTo: freq * lift, duration: 0.08 + Math.random() * 0.02, type: 'triangle', gain: 0.03 })
+  tone({ freq: freq * shimmer, duration: 0.1 + Math.random() * 0.025, type: 'sine', gain: 0.016, delay })
 }
