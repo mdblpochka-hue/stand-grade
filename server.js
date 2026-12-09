@@ -1416,6 +1416,7 @@ function makeSeedUser(username, password, role, balance) {
     depositBoost: null,
     glyphDrop: null,
     guaranteedUpgrades: 0,
+    freeCaseCredits: {},
     createdAt: new Date().toISOString(),
   }
 }
@@ -1496,6 +1497,7 @@ function makeCs2UserFrom(baseUser) {
     depositBoost: null,
     glyphDrop: null,
     guaranteedUpgrades: 0,
+    freeCaseCredits: {},
     createdAt: baseUser.createdAt || new Date().toISOString(),
   }
 }
@@ -1682,6 +1684,19 @@ function migrateUser(user, skinById = SKIN_BY_ID) {
   if (!user.lastFreeCaseAt) user.lastFreeCaseAt = null
   if (!Array.isArray(user.activatedPromos)) user.activatedPromos = []
   if (!user.promoSeenAt) user.promoSeenAt = null
+  if (
+    !user.freeCaseCredits ||
+    typeof user.freeCaseCredits !== 'object' ||
+    Array.isArray(user.freeCaseCredits)
+  ) {
+    user.freeCaseCredits = {}
+  } else {
+    user.freeCaseCredits = Object.fromEntries(
+      Object.entries(user.freeCaseCredits)
+        .map(([caseId, value]) => [caseId, Math.max(0, Math.trunc(Number(value) || 0))])
+        .filter(([, value]) => value > 0),
+    )
+  }
   if (!user.depositBoost || typeof user.depositBoost !== 'object') user.depositBoost = null
   user.guaranteedUpgrades = Math.max(
     0,
@@ -2653,6 +2668,7 @@ function publicUser(user) {
       0,
       Math.trunc(Number(user.guaranteedUpgrades) || 0),
     ),
+    freeCaseCredits: { ...(user.freeCaseCredits || {}) },
     glyphDrop: publicGlyphDrop(user),
     createdAt: user.createdAt,
     serverTime: new Date().toISOString(),
@@ -3313,12 +3329,17 @@ app.post('/api/open-case', auth, (req, res) => {
     Math.min(MAX_OPEN_COUNT, Number.isFinite(requestedCount) ? Math.trunc(requestedCount) : 1),
   )
   const isFree = config.price === 0
+  const freeOpens = Math.max(
+    0,
+    Math.trunc(Number(user.freeCaseCredits?.[config.id]) || 0),
+  )
+  const promoFree = freeOpens > 0
 
-  if (isFree && count !== 1) {
+  if ((isFree || promoFree) && count !== 1) {
     return sendError(res, 400, 'FREE_SINGLE_ONLY', 'Бесплатный кейс открывается только по одному')
   }
 
-  if (isFree && user.role !== 'admin') {
+  if (isFree && !promoFree && user.role !== 'admin') {
     const lastFree = user.lastFreeCaseAt ? new Date(user.lastFreeCaseAt).getTime() : 0
     if (lastFree && Date.now() - lastFree < FREE_CASE_COOLDOWN_MS) {
       return sendError(res, 429, 'FREE_CASE_COOLDOWN', 'Бесплатный кейс уже открыт сегодня', {
@@ -3329,7 +3350,7 @@ app.post('/api/open-case', auth, (req, res) => {
     }
   }
 
-  const totalPrice = roundGold(config.price * count)
+  const totalPrice = promoFree || isFree ? 0 : roundGold(config.price * count)
   if (user.balance + 1e-9 < totalPrice) {
     return sendError(res, 400, 'INSUFFICIENT_FUNDS', 'Недостаточно средств для открытия кейса', {
       user: publicUser(user),
@@ -3357,7 +3378,13 @@ app.post('/api/open-case', auth, (req, res) => {
   }
 
   user.balance = roundGold(user.balance - totalPrice + bonusTotal)
-  if (isFree) user.lastFreeCaseAt = new Date().toISOString()
+  if (promoFree) {
+    const left = Math.max(0, freeOpens - 1)
+    if (left > 0) user.freeCaseCredits[config.id] = left
+    else delete user.freeCaseCredits[config.id]
+  } else if (isFree) {
+    user.lastFreeCaseAt = new Date().toISOString()
+  }
   saveState()
 
   const totalValue = roundGold(openings.reduce((sum, opening) => sum + opening.winner.price, 0))
@@ -3373,6 +3400,8 @@ app.post('/api/open-case', auth, (req, res) => {
     totalValue,
     bonusPerOpen,
     bonusTotal,
+    promoFree,
+    freeCaseOpens: promoFree ? Math.max(0, freeOpens - 1) : freeOpens,
     user: publicUser(user),
     daily: buildDaily(),
     feedEntry: liveFeed[0],
@@ -4176,7 +4205,7 @@ app.post('/api/promos/activate', auth, (req, res) => {
   let message = ''
   let appliedPercent = 0
   let appliedUpgrades = 0
-  let caseOpening = null
+  let caseReward = null
 
   if (type === 'deposit_percent') {
     const percent = Math.max(1, Math.min(PROMO_MAX_PERCENT, Math.trunc(Number(promo.percent) || 0)))
@@ -4210,26 +4239,19 @@ app.post('/api/promos/activate', auth, (req, res) => {
     if (!config) {
       return sendError(res, 409, 'CASE_NOT_FOUND', 'Кейс для этого промокода больше недоступен')
     }
-    const { skin: winner, pity } = pickCaseSkinWithPity(user, config)
-    const entry = makeInventoryEntry(winner)
-    user.inventory.unshift(entry)
-    const bonusCoins = Math.max(0, Math.round(Number(config.bonusCoins) || 0))
-    if (bonusCoins > 0) user.balance = roundGold(user.balance + bonusCoins)
-    pushCaseHistory(user, config, winner, entry.instanceId)
-    pushLiveDrop(user, winner, 'case')
-    caseOpening = {
+    if (!user.freeCaseCredits || typeof user.freeCaseCredits !== 'object') {
+      user.freeCaseCredits = {}
+    }
+    const freeOpens =
+      Math.max(0, Math.trunc(Number(user.freeCaseCredits[config.id]) || 0)) + 1
+    user.freeCaseCredits[config.id] = freeOpens
+    caseReward = {
       caseId: config.id,
       caseName: config.name,
-      pity,
-      bonusCoins,
-      winner: {
-        ...winner,
-        instanceId: entry.instanceId,
-        obtainedAt: entry.obtainedAt,
-        upgradeChances: upgradeChancesFor(winner),
-      },
+      freeOpens,
+      price: 0,
     }
-    message = `Промокод активирован: из кейса «${config.name}» выпал ${winner.name}`
+    message = `Промокод активирован: +1 бесплатное открытие кейса «${config.name}»`
   } else {
     user.balance = roundGold(user.balance + promo.amount)
     message = `Промокод активирован: +${formatGold(promo.amount)}`
@@ -4247,7 +4269,7 @@ app.post('/api/promos/activate', auth, (req, res) => {
     upgrades: type === 'guaranteed_upgrades' ? appliedUpgrades : 0,
     appliedPercent,
     appliedUpgrades,
-    caseOpening,
+    caseReward,
     promo: {
       code: promo.code,
       type,
@@ -4255,7 +4277,7 @@ app.post('/api/promos/activate', auth, (req, res) => {
       percent: promo.percent,
       upgrades: promo.upgrades,
       caseId: promo.caseId || '',
-      caseName: caseOpening?.caseName || '',
+      caseName: caseReward?.caseName || '',
     },
     user: publicUser(user),
     promos: publicPromos(user),

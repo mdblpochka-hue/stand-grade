@@ -1704,11 +1704,16 @@ function CaseCard({ caseData, onOpen, index, user, now }) {
   const featured =
     caseData.contents.find((item) => item.id === caseData.featuredSkinId) || topPrize
   const meta = RARITY[featured.rarity] || RARITY.Common
+  const freeOpens = Math.max(
+    0,
+    Math.trunc(Number(user?.freeCaseCredits?.[caseData.id]) || 0),
+  )
+  const hasFreeOpen = freeOpens > 0
   const freeCooldownIn =
-    caseData.price === 0 && user?.nextFreeCaseAt
+    caseData.price === 0 && !hasFreeOpen && user?.nextFreeCaseAt
       ? Math.max(0, new Date(user.nextFreeCaseAt).getTime() - now)
       : 0
-  const freeLocked = freeCooldownIn > 0 && !user?.unlimitedFreeCase
+  const freeLocked = freeCooldownIn > 0 && !user?.unlimitedFreeCase && !hasFreeOpen
   const pityDry = Math.max(0, Number(user?.pity?.[caseData.id]?.dry) || 0)
 
   return (
@@ -1743,16 +1748,21 @@ function CaseCard({ caseData, onOpen, index, user, now }) {
           >
             {caseData.kicker}
           </span>
-          {caseData.price === 0 && (
+          {caseData.price === 0 && !hasFreeOpen && (
             <span className="w-fit rounded-md border border-lime/25 bg-lime/10 px-2 py-1 text-[8px] font-black uppercase tracking-[0.12em] text-lime">
               {freeLocked ? `Через ${formatCountdown(freeCooldownIn)}` : 'Free · доступен'}
+            </span>
+          )}
+          {hasFreeOpen && (
+            <span className="w-fit rounded-md border border-acid/30 bg-acid/10 px-2 py-1 text-[8px] font-black uppercase tracking-[0.12em] text-acid">
+              Бесплатно ×{freeOpens}
             </span>
           )}
         </div>
         <div className="absolute right-4 top-4 z-10 rounded-lg border border-white/[0.09] bg-black/25 px-2.5 py-1.5 text-right backdrop-blur">
           <div className="text-[7px] font-bold uppercase tracking-[0.14em] text-white/28">Цена</div>
           <div className="mt-0.5 text-[13px] font-extrabold tabular-nums text-white">
-            {caseData.price === 0 ? formatPrice(0) : formatPrice(caseData.price)}
+            {hasFreeOpen || caseData.price === 0 ? formatPrice(0) : formatPrice(caseData.price)}
           </div>
         </div>
 
@@ -1836,7 +1846,7 @@ function CaseCard({ caseData, onOpen, index, user, now }) {
           <span>
             {freeLocked
               ? `Через ${formatCountdown(freeCooldownIn)}`
-              : caseData.price === 0
+              : hasFreeOpen || caseData.price === 0
                 ? 'Открыть бесплатно'
                 : 'Открыть кейс'}
           </span>
@@ -4771,7 +4781,7 @@ function WinterEventBar({ event, onNavigate }) {
   )
 }
 
-function PromoSection({ promos, user, token, cases = [], event, onUpdate, onToast, onNavigate }) {
+function PromoSection({ promos, user, token, cases = [], event, onUpdate, onToast, onNavigate, onOpenCase }) {
   const [code, setCode] = useState('')
   const [activating, setActivating] = useState(false)
   const [newCode, setNewCode] = useState('')
@@ -4808,8 +4818,14 @@ function PromoSection({ promos, user, token, cases = [], event, onUpdate, onToas
       onUpdate(data)
       onUpdate({ promos: data.promos })
       onToast(data.message, 'success', 'Промокод активирован')
-      if (data.caseOpening?.winner) playCaseResult(data.caseOpening.winner.rarity)
-      else playCoin()
+      if (data.caseReward) {
+        const caseData = cases.find((item) => item.id === data.caseReward.caseId)
+        if (caseData) {
+          onNavigate?.('cases')
+          onOpenCase?.(caseData)
+        }
+      }
+      playCoin()
       setCode('')
     } catch (requestError) {
       setError(requestError.message)
@@ -7517,6 +7533,7 @@ function CaseModal({
   const [loading, setLoading] = useState(false)
   const [results, setResults] = useState(null)
   const [showResult, setShowResult] = useState(false)
+  const [lastOpenFree, setLastOpenFree] = useState(false)
   const [reveal, setReveal] = useState(null)
   const [soldIds, setSoldIds] = useState([])
   const [selectedIds, setSelectedIds] = useState([])
@@ -7539,15 +7556,22 @@ function CaseModal({
   const duration = fast ? ANIM_MS_FAST : ANIM_MS_NORMAL
   const balance = user.balance
   const isFree = caseData.price === 0
-  const effectiveCount = isFree ? 1 : count
-  const totalPrice = caseData.price * effectiveCount
-  const canAfford = balance + 1e-9 >= totalPrice
+  const freeOpens = Math.max(
+    0,
+    Math.trunc(Number(user.freeCaseCredits?.[caseData.id]) || 0),
+  )
+  const promoFree = freeOpens > 0
+  const effectiveCount = isFree || promoFree ? 1 : count
+  const totalPrice = isFree || promoFree ? 0 : caseData.price * effectiveCount
+  const canAfford = promoFree || balance + 1e-9 >= totalPrice
   const pityDry = Math.max(0, Number(user.pity?.[caseData.id]?.dry) || 0)
   const naturalRare = Number(caseData.naturalRareChance) || 0
   const rareChanceNow = Math.min(100, naturalRare + pityDry)
   const accent = caseData.accent || '#35ff87'
   const freeCooldownIn =
-    isFree && user.nextFreeCaseAt ? Math.max(0, new Date(user.nextFreeCaseAt).getTime() - now) : 0
+    isFree && !promoFree && user.nextFreeCaseAt
+      ? Math.max(0, new Date(user.nextFreeCaseAt).getTime() - now)
+      : 0
   const freeLocked = freeCooldownIn > 0 && !user.unlimitedFreeCase
   const soldSet = new Set(soldIds)
   const unsoldResults = (results || []).filter(
@@ -7703,7 +7727,7 @@ function CaseModal({
   )
 
   function changeCount(next) {
-    if (spinning || loading || isFree) return
+    if (spinning || loading || isFree || promoFree) return
     setCount(next)
     setShowResult(false)
     setResults(null)
@@ -7712,6 +7736,7 @@ function CaseModal({
     setUpgrading(false)
     resetUpgrade()
     setReveal(null)
+    setLastOpenFree(false)
     setError('')
     setReels([makePreviewReel(caseData)])
   }
@@ -7737,6 +7762,7 @@ function CaseModal({
       const openings = data.openings?.length
         ? data.openings
         : [{ winner: data.winner, reel: data.reel }]
+      setLastOpenFree(Boolean(data.promoFree))
       onUpdate(data)
       const winners = openings.map((opening) => opening.winner)
       const nextReels = openings.map((opening) => {
@@ -7769,6 +7795,7 @@ function CaseModal({
     setUpgrading(false)
     resetUpgrade()
     setReveal(null)
+    setLastOpenFree(false)
     setError('')
     setReels([makePreviewReel(caseData)])
     trackRefs.current.forEach((track) => {
@@ -7980,7 +8007,7 @@ function CaseModal({
   )
   const ctaLabel = freeLocked
     ? `Через ${formatCountdown(freeCooldownIn)}`
-    : isFree
+    : promoFree || isFree
       ? 'Открыть бесплатно'
       : effectiveCount > 1
         ? `Открыть ×${effectiveCount} за ${formatPrice(totalPrice)}`
@@ -8020,11 +8047,13 @@ function CaseModal({
                 </span>
               </div>
               <div className="mt-0.5 text-[9px] font-semibold text-white/28">
-                {isFree
-                  ? freeLocked
-                    ? `Следующее открытие через ${formatCountdown(freeCooldownIn)}`
-                    : 'Бесплатное открытие · раз в 24 часа'
-                  : `Цена открытия ${formatPrice(caseData.price)}`}{' '}
+                {promoFree
+                  ? `Цена открытия ${formatPrice(0)} · бесплатных открытий: ${freeOpens}`
+                  : isFree
+                    ? freeLocked
+                      ? `Следующее открытие через ${formatCountdown(freeCooldownIn)}`
+                      : 'Бесплатное открытие · раз в 24 часа'
+                    : `Цена открытия ${formatPrice(caseData.price)}`}{' '}
                 {caseData.bonusCoins > 0 && `· бонус ${formatPrice(caseData.bonusCoins)} `}
                 · {caseData.totalItems || caseData.contents.length}{' '}
                 {plural(caseData.totalItems || caseData.contents.length, ['предмет', 'предмета', 'предметов'])}
@@ -8153,6 +8182,11 @@ function CaseModal({
                   <span className="text-[8px] font-black uppercase tracking-[0.18em] text-white/38">
                     {spinning ? 'Кейс открывается' : 'Кейсы'} · {effectiveCount}
                   </span>
+                  {promoFree && (
+                    <span className="rounded-md border border-acid/30 bg-acid/[0.09] px-2 py-1 text-[8px] font-black uppercase tracking-[0.08em] text-acid">
+                      Бесплатно: {freeOpens}
+                    </span>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="flex items-center gap-1.5">
@@ -8164,7 +8198,7 @@ function CaseModal({
                         <button
                           key={option}
                           type="button"
-                          disabled={spinning || loading || isFree}
+                          disabled={spinning || loading || isFree || promoFree}
                           onClick={() => changeCount(option)}
                           className={cx(
                             'h-6 min-w-6 rounded-md border px-1.5 text-[8px] font-extrabold transition disabled:opacity-35',
@@ -8323,6 +8357,11 @@ function CaseModal({
                       <span className="rounded-md border border-acid/25 bg-acid/[0.08] px-2 py-1 text-[9px] font-black tabular-nums text-acid">
                         {formatPrice(totalValue)}
                       </span>
+                      {lastOpenFree && (
+                        <span className="rounded-md border border-acid/25 bg-acid/[0.08] px-2 py-1 text-[8px] font-black uppercase tracking-[0.06em] text-acid">
+                          Бесплатное открытие
+                        </span>
+                      )}
                       {caseData.bonusCoins > 0 && (
                         <span className="rounded-md border border-lime/25 bg-lime/[0.08] px-2 py-1 text-[8px] font-black tabular-nums text-lime">
                           + {formatPrice(caseData.bonusCoins * results.length)} бонус
@@ -8365,7 +8404,10 @@ function CaseModal({
                       const isSelected = selectedIds.includes(item.instanceId)
                       const jackpot =
                         caseData.price > 0 && item.price >= caseData.price * 2
-                      const net = caseData.price > 0 ? item.price - caseData.price : 0
+                      const net =
+                        lastOpenFree || caseData.price === 0
+                          ? item.price
+                          : item.price - caseData.price
                       const upgradeResult = upgradeResultByInstance.get(item.instanceId)
                       const upgradeChance =
                         upgradeResult?.chance ??
@@ -8588,7 +8630,7 @@ function CaseModal({
                             title="Открыть этот кейс ещё раз"
                             className="h-9 rounded-lg border border-acid/60 bg-acid px-5 text-[9px] font-black uppercase tracking-[0.08em] text-[#041007] shadow-[0_0_24px_rgba(53,255,135,.28)] transition hover:bg-[#5cffa0] disabled:opacity-35"
                           >
-                            Открыть ещё{isFree ? '' : ` ×${effectiveCount}`}
+                            Открыть ещё{isFree || promoFree ? '' : ` ×${effectiveCount}`}
                           </button>
                           <button
                             type="button"
@@ -11221,6 +11263,7 @@ export default function App() {
               onUpdate={applyUpdate}
               onToast={pushToast}
               onNavigate={navigate}
+              onOpenCase={openCase}
             />
           )}
 
