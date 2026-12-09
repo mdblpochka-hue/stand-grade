@@ -1422,9 +1422,11 @@ function makeSeedUser(username, password, role, balance) {
 
 function makePromo(
   code,
-  { amount = 0, percent = 0, upgrades = 0, maxUses, createdBy = 'system', type = 'gold' } = {},
+  { amount = 0, percent = 0, upgrades = 0, caseId = '', maxUses, createdBy = 'system', type = 'gold' } = {},
 ) {
-  const promoType = ['deposit_percent', 'guaranteed_upgrades'].includes(type) ? type : 'gold'
+  const promoType = ['deposit_percent', 'guaranteed_upgrades', 'case'].includes(type)
+    ? type
+    : 'gold'
   return {
     id: crypto.randomUUID(),
     code,
@@ -1435,6 +1437,7 @@ function makePromo(
       promoType === 'guaranteed_upgrades'
         ? Math.max(1, Math.min(PROMO_MAX_GUARANTEED_UPGRADES, Math.trunc(upgrades)))
         : 0,
+    caseId: promoType === 'case' ? String(caseId || '') : '',
     maxUses: Math.max(1, Math.trunc(maxUses)),
     usedBy: [],
     createdBy,
@@ -2197,6 +2200,7 @@ function publicPromos(user) {
     .map((promo) => {
       const usedCount = Array.isArray(promo.usedBy) ? promo.usedBy.length : 0
       const remaining = Math.max(0, promo.maxUses - usedCount)
+      const caseConfig = promo.type === 'case' ? CASE_BY_ID.get(promo.caseId) : null
       return {
         id: promo.id,
         code: promo.code,
@@ -2204,6 +2208,8 @@ function publicPromos(user) {
         amount: promo.type === 'gold' ? promo.amount : 0,
         percent: promo.type === 'deposit_percent' ? promo.percent : 0,
         upgrades: promo.type === 'guaranteed_upgrades' ? promo.upgrades : 0,
+        caseId: promo.type === 'case' ? promo.caseId : '',
+        caseName: caseConfig?.name || (promo.type === 'case' ? 'Кейс' : ''),
         maxUses: promo.maxUses,
         usedCount,
         remaining,
@@ -2293,10 +2299,13 @@ function parsePromoRequest(body = {}) {
       ? 'deposit_percent'
       : body?.type === 'guaranteed_upgrades'
         ? 'guaranteed_upgrades'
-        : 'gold'
+        : body?.type === 'case'
+          ? 'case'
+          : 'gold'
   let amount = 0
   let percent = 0
   let upgrades = 0
+  let caseId = ''
 
   if (type === 'gold') {
     amount = Math.floor(Number(body?.amount))
@@ -2316,13 +2325,22 @@ function parsePromoRequest(body = {}) {
         message: `Процент должен быть от 1 до ${PROMO_MAX_PERCENT}`,
       }
     }
-  } else {
+  } else if (type === 'guaranteed_upgrades') {
     upgrades = Math.trunc(Number(body?.upgrades))
     if (!Number.isFinite(upgrades) || upgrades < 1 || upgrades > PROMO_MAX_GUARANTEED_UPGRADES) {
       return {
         ok: false,
         code: 'BAD_UPGRADES',
         message: `Гарантированных апгрейдов: от 1 до ${PROMO_MAX_GUARANTEED_UPGRADES}`,
+      }
+    }
+  } else {
+    caseId = String(body?.caseId || '').trim()
+    if (!caseId || !CASE_BY_ID.has(caseId)) {
+      return {
+        ok: false,
+        code: 'BAD_CASE',
+        message: 'Выберите кейс для промокода',
       }
     }
   }
@@ -2342,7 +2360,7 @@ function parsePromoRequest(body = {}) {
     .replace(/[^A-Z0-9_-]/g, '')
     .slice(0, 24)
 
-  return { ok: true, type, amount, percent, upgrades, maxUses, code }
+  return { ok: true, type, amount, percent, upgrades, caseId, maxUses, code }
 }
 
 function createPromoFromRequest(input = {}, createdBy) {
@@ -2353,7 +2371,9 @@ function createPromoFromRequest(input = {}, createdBy) {
         ? 'BOOST'
         : input.type === 'guaranteed_upgrades'
           ? 'CHEAT'
-          : 'WINTER'
+          : input.type === 'case'
+            ? 'CASE'
+            : 'WINTER'
     code = `${prefix}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`
   }
   if (state.promos.some((promo) => promo.code === code)) {
@@ -2365,6 +2385,7 @@ function createPromoFromRequest(input = {}, createdBy) {
     amount: input.amount,
     percent: input.percent,
     upgrades: input.upgrades,
+    caseId: input.caseId,
     maxUses: input.maxUses,
     createdBy,
   })
@@ -3938,6 +3959,8 @@ app.post('/api/applications', auth, (req, res) => {
       type: parsed.type,
       amount: parsed.amount,
       percent: parsed.percent,
+      upgrades: parsed.upgrades,
+      caseId: parsed.caseId,
       maxUses: parsed.maxUses,
       code: parsed.code,
     },
@@ -3991,7 +4014,9 @@ app.post('/api/applications/:id/approve', auth, (req, res) => {
     message =
       created.promo.type === 'deposit_percent'
         ? `Промокод ${created.promo.code} создан: +${created.promo.percent}% к пополнению`
-        : `Промокод ${created.promo.code} создан на ${formatGold(created.promo.amount)}`
+        : created.promo.type === 'case'
+          ? `Промокод ${created.promo.code} создан: кейс «${CASE_BY_ID.get(created.promo.caseId)?.name || 'Кейс'}»`
+          : `Промокод ${created.promo.code} создан на ${formatGold(created.promo.amount)}`
   } else {
     return sendError(res, 400, 'BAD_TYPE', 'Неизвестный тип заявки')
   }
@@ -4102,10 +4127,13 @@ app.post('/api/promos', auth, (req, res) => {
   saveState()
 
   const { promo } = created
+  const caseName =
+    promo.type === 'case' ? CASE_BY_ID.get(promo.caseId)?.name || 'Кейс' : ''
   res.json({
     ok: true,
     promo: {
       ...promo,
+      caseName,
       usedCount: 0,
       remaining: promo.maxUses,
       activated: false,
@@ -4117,7 +4145,9 @@ app.post('/api/promos', auth, (req, res) => {
         ? `Промокод ${promo.code} создан: +${promo.percent}% к пополнению`
         : promo.type === 'guaranteed_upgrades'
           ? `Чит-код ${promo.code} создан: ${promo.upgrades} гарантированных апгрейдов`
-          : `Промокод ${promo.code} создан на ${formatGold(promo.amount)}`,
+          : promo.type === 'case'
+            ? `Промокод ${promo.code} создан: кейс «${caseName}»`
+            : `Промокод ${promo.code} создан на ${formatGold(promo.amount)}`,
   })
 })
 
@@ -4140,12 +4170,13 @@ app.post('/api/promos/activate', auth, (req, res) => {
     return sendError(res, 400, 'PROMO_EXHAUSTED', 'У промокода закончились активации')
   }
 
-  const type = ['deposit_percent', 'guaranteed_upgrades'].includes(promo.type)
+  const type = ['deposit_percent', 'guaranteed_upgrades', 'case'].includes(promo.type)
     ? promo.type
     : 'gold'
   let message = ''
   let appliedPercent = 0
   let appliedUpgrades = 0
+  let caseOpening = null
 
   if (type === 'deposit_percent') {
     const percent = Math.max(1, Math.min(PROMO_MAX_PERCENT, Math.trunc(Number(promo.percent) || 0)))
@@ -4174,6 +4205,31 @@ app.post('/api/promos/activate', auth, (req, res) => {
       Math.max(0, Math.trunc(Number(user.guaranteedUpgrades) || 0)) + appliedUpgrades,
     )
     message = `Чит-код активирован: +${appliedUpgrades} гарантированных апгрейдов`
+  } else if (type === 'case') {
+    const config = CASE_BY_ID.get(promo.caseId)
+    if (!config) {
+      return sendError(res, 409, 'CASE_NOT_FOUND', 'Кейс для этого промокода больше недоступен')
+    }
+    const { skin: winner, pity } = pickCaseSkinWithPity(user, config)
+    const entry = makeInventoryEntry(winner)
+    user.inventory.unshift(entry)
+    const bonusCoins = Math.max(0, Math.round(Number(config.bonusCoins) || 0))
+    if (bonusCoins > 0) user.balance = roundGold(user.balance + bonusCoins)
+    pushCaseHistory(user, config, winner, entry.instanceId)
+    pushLiveDrop(user, winner, 'case')
+    caseOpening = {
+      caseId: config.id,
+      caseName: config.name,
+      pity,
+      bonusCoins,
+      winner: {
+        ...winner,
+        instanceId: entry.instanceId,
+        obtainedAt: entry.obtainedAt,
+        upgradeChances: upgradeChancesFor(winner),
+      },
+    }
+    message = `Промокод активирован: из кейса «${config.name}» выпал ${winner.name}`
   } else {
     user.balance = roundGold(user.balance + promo.amount)
     message = `Промокод активирован: +${formatGold(promo.amount)}`
@@ -4191,12 +4247,15 @@ app.post('/api/promos/activate', auth, (req, res) => {
     upgrades: type === 'guaranteed_upgrades' ? appliedUpgrades : 0,
     appliedPercent,
     appliedUpgrades,
+    caseOpening,
     promo: {
       code: promo.code,
       type,
       amount: promo.amount,
       percent: promo.percent,
       upgrades: promo.upgrades,
+      caseId: promo.caseId || '',
+      caseName: caseOpening?.caseName || '',
     },
     user: publicUser(user),
     promos: publicPromos(user),

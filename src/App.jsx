@@ -4771,7 +4771,7 @@ function WinterEventBar({ event, onNavigate }) {
   )
 }
 
-function PromoSection({ promos, user, token, event, onUpdate, onToast, onNavigate }) {
+function PromoSection({ promos, user, token, cases = [], event, onUpdate, onToast, onNavigate }) {
   const [code, setCode] = useState('')
   const [activating, setActivating] = useState(false)
   const [newCode, setNewCode] = useState('')
@@ -4779,11 +4779,18 @@ function PromoSection({ promos, user, token, event, onUpdate, onToast, onNavigat
   const [amount, setAmount] = useState('250')
   const [percent, setPercent] = useState('10')
   const [guaranteedUpgrades, setGuaranteedUpgrades] = useState('5')
+  const [promoCaseId, setPromoCaseId] = useState(() => cases[0]?.id || '')
   const [maxUses, setMaxUses] = useState('100')
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
   const list = promos?.list || []
   const unseen = Number(promos?.unseenCount) || 0
+
+  useEffect(() => {
+    if (!cases.some((item) => item.id === promoCaseId)) {
+      setPromoCaseId(cases[0]?.id || '')
+    }
+  }, [cases, promoCaseId])
 
   async function activate(event_) {
     event_?.preventDefault?.()
@@ -4801,7 +4808,8 @@ function PromoSection({ promos, user, token, event, onUpdate, onToast, onNavigat
       onUpdate(data)
       onUpdate({ promos: data.promos })
       onToast(data.message, 'success', 'Промокод активирован')
-      playCoin()
+      if (data.caseOpening?.winner) playCaseResult(data.caseOpening.winner.rarity)
+      else playCoin()
       setCode('')
     } catch (requestError) {
       setError(requestError.message)
@@ -4818,6 +4826,9 @@ function PromoSection({ promos, user, token, event, onUpdate, onToast, onNavigat
     setCreating(true)
     setError('')
     try {
+      if (promoType === 'case' && !promoCaseId) {
+        throw new Error('Выберите кейс для промокода')
+      }
       const data = await apiRequest('/api/promos', {
         method: 'POST',
         token,
@@ -4827,6 +4838,7 @@ function PromoSection({ promos, user, token, event, onUpdate, onToast, onNavigat
           amount: Number(amount) || 0,
           percent: Number(percent) || 0,
           upgrades: Number(guaranteedUpgrades) || 0,
+          caseId: promoType === 'case' ? promoCaseId : undefined,
           maxUses: Number(maxUses) || 0,
         },
       })
@@ -4855,7 +4867,7 @@ function PromoSection({ promos, user, token, event, onUpdate, onToast, onNavigat
       <SectionHeading
         eyebrow="PROMO CODES"
         title="Промокоды и зимний ивент"
-        description="Активируй промокод и забери валюту или процент к следующему пополнению. Когда владелец добавляет новый код, у вкладки «Промокоды» загорается восклицательный знак."
+        description="Активируй промокод и забери валюту, процент к следующему пополнению, гарант-апгрейды или бесплатный кейс. Когда владелец добавляет новый код, у вкладки «Промокоды» загорается восклицательный знак."
       />
 
       {unseen > 0 && (
@@ -4886,7 +4898,7 @@ function PromoSection({ promos, user, token, event, onUpdate, onToast, onNavigat
             <div>
               <div className="text-[10px] font-black uppercase tracking-[0.14em] text-white/70">Активация</div>
               <div className="text-[8px] font-semibold text-white/30">
-                Один код — один раз на аккаунт · валюта, % к пополнению или гарант-апгрейды
+                Один код — один раз на аккаунт · валюта, % к пополнению, гарант-апгрейды или кейс
               </div>
             </div>
           </div>
@@ -4968,11 +4980,12 @@ function PromoSection({ promos, user, token, event, onUpdate, onToast, onNavigat
 
           {promos?.canCreate && (
             <form onSubmit={createPromo} className="relative mt-3 space-y-2">
-              <div className="grid grid-cols-3 gap-2 rounded-xl border border-white/[0.06] bg-black/20 p-1">
+              <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.06] bg-black/20 p-1 sm:grid-cols-4">
                 {[
                   ['gold', 'Голда'],
                   ['deposit_percent', '% к пополнению'],
                   ['guaranteed_upgrades', 'Гарант-апгрейды'],
+                  ['case', 'Кейс'],
                 ].map(([value, label]) => (
                   <button
                     key={value}
@@ -4996,7 +5009,13 @@ function PromoSection({ promos, user, token, event, onUpdate, onToast, onNavigat
                   <input
                     value={newCode}
                     onChange={(event_) => setNewCode(event_.target.value.toUpperCase())}
-                    placeholder={promoType === 'deposit_percent' ? 'BOOST10' : 'WINTER2026'}
+                    placeholder={
+                      promoType === 'deposit_percent'
+                        ? 'BOOST10'
+                        : promoType === 'case'
+                          ? 'CASE2026'
+                          : 'WINTER2026'
+                    }
                     maxLength={24}
                     className="h-9 w-full rounded-lg border border-white/[0.09] bg-black/30 px-2.5 text-[10px] font-bold uppercase tracking-[0.06em] text-white placeholder:text-white/20 focus:border-[#ffcf4d]/40 focus:outline-none"
                   />
@@ -5007,20 +5026,36 @@ function PromoSection({ promos, user, token, event, onUpdate, onToast, onNavigat
                       ? 'Процент, %'
                       : promoType === 'guaranteed_upgrades'
                         ? 'Апгрейдов'
-                        : `Награда, ${gameUnit()}`}
+                        : promoType === 'case'
+                          ? 'Кейс'
+                          : `Награда, ${gameUnit()}`}
                   </span>
-                  <input
-                    value={promoType === 'deposit_percent' ? percent : promoType === 'guaranteed_upgrades' ? guaranteedUpgrades : amount}
-                    onChange={(event_) => {
-                      const value = event_.target.value.replace(/[^0-9]/g, '').slice(0, promoType === 'deposit_percent' ? 3 : 7)
-                      if (promoType === 'deposit_percent') setPercent(value)
-                      else if (promoType === 'guaranteed_upgrades') setGuaranteedUpgrades(value)
-                      else setAmount(value)
-                    }}
-                    inputMode="numeric"
-                    placeholder={promoType === 'deposit_percent' ? '10' : promoType === 'guaranteed_upgrades' ? '5' : '250'}
-                    className="h-9 w-full rounded-lg border border-white/[0.09] bg-black/30 px-2.5 text-[10px] font-bold tabular-nums text-white placeholder:text-white/20 focus:border-[#ffcf4d]/40 focus:outline-none"
-                  />
+                  {promoType === 'case' ? (
+                    <select
+                      value={promoCaseId}
+                      onChange={(event_) => setPromoCaseId(event_.target.value)}
+                      className="h-9 w-full rounded-lg border border-white/[0.09] bg-black/30 px-2 text-[9px] font-bold text-white focus:border-[#ffcf4d]/40 focus:outline-none"
+                    >
+                      {cases.map((caseItem) => (
+                        <option key={caseItem.id} value={caseItem.id}>
+                          {caseItem.name} · {formatPrice(caseItem.price)}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      value={promoType === 'deposit_percent' ? percent : promoType === 'guaranteed_upgrades' ? guaranteedUpgrades : amount}
+                      onChange={(event_) => {
+                        const value = event_.target.value.replace(/[^0-9]/g, '').slice(0, promoType === 'deposit_percent' ? 3 : 7)
+                        if (promoType === 'deposit_percent') setPercent(value)
+                        else if (promoType === 'guaranteed_upgrades') setGuaranteedUpgrades(value)
+                        else setAmount(value)
+                      }}
+                      inputMode="numeric"
+                      placeholder={promoType === 'deposit_percent' ? '10' : promoType === 'guaranteed_upgrades' ? '5' : '250'}
+                      className="h-9 w-full rounded-lg border border-white/[0.09] bg-black/30 px-2.5 text-[10px] font-bold tabular-nums text-white placeholder:text-white/20 focus:border-[#ffcf4d]/40 focus:outline-none"
+                    />
+                  )}
                 </label>
               </div>
               <div className="flex items-end gap-2">
@@ -5088,6 +5123,13 @@ function PromoSection({ promos, user, token, event, onUpdate, onToast, onNavigat
                 ) : promo.type === 'guaranteed_upgrades' ? (
                   <span className="rounded-md border border-[#c08bff]/25 bg-[#c08bff]/[0.07] px-2 py-1 text-[9px] font-extrabold tabular-nums text-[#e2c7ff]">
                     +{promo.upgrades} гарант. апгрейдов
+                  </span>
+                ) : promo.type === 'case' ? (
+                  <span
+                    className="max-w-[190px] truncate rounded-md border border-[#ffcf4d]/25 bg-[#ffcf4d]/[0.07] px-2 py-1 text-[9px] font-extrabold text-[#ffe6a3]"
+                    title={promo.caseName || 'Кейс'}
+                  >
+                    Кейс «{promo.caseName || 'Кейс'}»
                   </span>
                 ) : (
                   <span className="rounded-md border border-acid/20 bg-acid/[0.06] px-2 py-1 text-[9px] font-extrabold tabular-nums text-acid">
@@ -11174,6 +11216,7 @@ export default function App() {
               promos={status.promos}
               user={user}
               token={token}
+              cases={cases}
               event={status.event}
               onUpdate={applyUpdate}
               onToast={pushToast}
