@@ -4,6 +4,8 @@
 /*  нарастание при апгрейде, победные и проигрышные аккорды.           */
 /* ------------------------------------------------------------------ */
 
+import { isWinterTheme } from './theme'
+
 const SOUND_KEY = 'stand_grade_sound'
 
 // Сгенерированные WAV-эффекты (scripts/generate-sfx.mjs).
@@ -126,6 +128,31 @@ function tick(freq, gain = 0.024) {
   tone({ freq, duration: 0.035, type: 'square', gain })
 }
 
+/** Мягкий колокольчик для новогоднего режима. */
+function bell(freq, { duration = 0.3, gain = 0.02, delay = 0 } = {}) {
+  tone({ freq, duration, type: 'sine', gain, delay })
+  tone({
+    freq: freq * 2.01,
+    duration: duration * 0.55,
+    type: 'sine',
+    gain: gain * 0.34,
+    delay: delay + 0.006,
+  })
+  tone({
+    freq: freq * 2.98,
+    duration: duration * 0.34,
+    type: 'sine',
+    gain: gain * 0.15,
+    delay: delay + 0.012,
+  })
+}
+
+function winterSparkle(base = 1046.5, gain = 0.016) {
+  ;[base, base * 1.25, base * 1.5, base * 2].forEach((freq, index) => {
+    bell(freq, { duration: 0.34, gain, delay: index * 0.06 })
+  })
+}
+
 /**
  * Тики, синхронные по ощущению со скоростью ленты:
  * медленный старт, быстрый центр, долгое затухание.
@@ -137,6 +164,8 @@ export function startSpinSound(duration, variant = 'case') {
   const startedAt = performance.now()
   const timers = []
   let stopped = false
+  let tickIndex = 0
+  const winter = isWinterTheme()
   const base = variant === 'upgrade' ? 1.35 : 1
 
   const schedule = () => {
@@ -145,10 +174,23 @@ export function startSpinSound(duration, variant = 'case') {
     const progress = Math.min(1, elapsed / Math.max(120, duration))
     if (progress >= 1) return
     const speed = Math.sin(Math.PI * progress)
-    tick((1150 + 900 * speed) * base, variant === 'upgrade' ? 0.02 : 0.026)
-    if (variant === 'upgrade' && progress > 0.55 && progress < 0.6) {
-      tone({ freq: 220, slideTo: 640, duration: 0.3, type: 'sawtooth', gain: 0.012 })
+    if (winter) {
+      tone({
+        freq: (1500 + 950 * speed) * base,
+        duration: 0.045,
+        type: 'sine',
+        gain: variant === 'upgrade' ? 0.016 : 0.019,
+      })
+      if (tickIndex % 4 === 0) {
+        bell((2100 + 900 * speed) * base, { duration: 0.22, gain: 0.007 })
+      }
+    } else {
+      tick((1150 + 900 * speed) * base, variant === 'upgrade' ? 0.02 : 0.026)
+      if (variant === 'upgrade' && progress > 0.55 && progress < 0.6) {
+        tone({ freq: 220, slideTo: 640, duration: 0.3, type: 'sawtooth', gain: 0.012 })
+      }
     }
+    tickIndex += 1
     const delay = Math.max(34, 245 - 208 * speed)
     timers.push(setTimeout(schedule, delay))
   }
@@ -190,6 +232,14 @@ export function playCaseResult(rarity = 'Common') {
   if (tier >= 4) {
     tone({ freq: notes[notes.length - 1] * 2, duration: 0.4, type: 'sine', gain: 0.035, delay: 0.34 })
   }
+  if (isWinterTheme()) {
+    notes.slice(0, 4).forEach((freq, index) => {
+      bell(freq * 2, { duration: 0.38, gain: 0.012, delay: index * 0.07 })
+    })
+    if (tier >= 4) {
+      winterSparkle(1567.98, 0.01)
+    }
+  }
 }
 
 /**
@@ -202,6 +252,9 @@ export function playUpgradeResult(won) {
   if (!won) {
     playUpgradeLoseSound()
     return
+  }
+  if (isWinterTheme()) {
+    winterSparkle(1046.5, 0.012)
   }
   const ctx = ensureContext()
   if (!ctx) return
@@ -385,6 +438,9 @@ export function playGlyphSkip() {
 export function playGlyphResult(tier = 'loss') {
   if (!enabled) return
   lastResultSoundAt = Date.now()
+  if (isWinterTheme() && tier !== 'loss') {
+    winterSparkle(tier === 'jackpot' ? 1567.98 : 1046.5, tier === 'jackpot' ? 0.014 : 0.01)
+  }
   if (tier === 'jackpot') {
     const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98]
     notes.forEach((freq, index) => {
@@ -417,6 +473,11 @@ export function playGlyphResult(tier = 'loss') {
 
 export function playCoin() {
   if (!enabled) return
+  if (isWinterTheme()) {
+    bell(1318.5, { duration: 0.24, gain: 0.016 })
+    bell(1760, { duration: 0.2, gain: 0.01, delay: 0.06 })
+    return
+  }
   tone({ freq: 880, duration: 0.09, type: 'square', gain: 0.02 })
   tone({ freq: 1318.5, duration: 0.16, type: 'square', gain: 0.018, delay: 0.07 })
 }
@@ -442,6 +503,23 @@ export function playUiClick() {
   if (Date.now() - lastErrorAt < 120) return
   const pitch = nextPitch(0.045, lastUiPitch)
   lastUiPitch = pitch
+  if (isWinterTheme()) {
+    tone({
+      freq: 1320 * pitch,
+      slideTo: 1780 * pitch,
+      duration: 0.055,
+      type: 'sine',
+      gain: 0.013,
+    })
+    tone({
+      freq: 2640 * pitch,
+      duration: 0.03,
+      type: 'sine',
+      gain: 0.005,
+      delay: 0.01,
+    })
+    return
+  }
   const fall = 0.64 + Math.random() * 0.12
   const shimmer = 1.85 + Math.random() * 0.3
   const freq = 920 * pitch
@@ -455,6 +533,11 @@ export function playItemSelect() {
   if (Date.now() - lastErrorAt < 120) return
   const pitch = nextPitch(0.06, lastItemPitch)
   lastItemPitch = pitch
+  if (isWinterTheme()) {
+    bell(1046.5 * pitch, { duration: 0.2, gain: 0.015 })
+    bell(1568 * pitch, { duration: 0.18, gain: 0.009, delay: 0.045 })
+    return
+  }
   const freq = 560 * pitch
   const lift = 1.38 + Math.random() * 0.18
   const shimmer = 1.88 + Math.random() * 0.24

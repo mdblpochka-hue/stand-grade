@@ -7,9 +7,19 @@
 :root {
   color-scheme: dark;
   --acid: #35ff87;
+  --acid-rgb: 53 255 135;
+  --acid-hover: #67ffa7;
+  --acid-deep: #0d8a4a;
   --lime: #ccff33;
+  --lime-rgb: 204 255 51;
   --panel: #101611;
+  --panel-rgb: 16 22 17;
+  --panel-soft: #151d17;
+  --panel-soft-rgb: 21 29 23;
   --ink: #070b08;
+  --ink-rgb: 7 11 8;
+  --mint: #8affc1;
+  --mint-rgb: 138 255 193;
 }
 
 * {
@@ -892,5 +902,338 @@ body.cs2-mode ::-webkit-scrollbar-thumb {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  New Year / winter theme (seasonal, old design stays in place)      */
+/* ------------------------------------------------------------------ */
+
+body.winter-theme {
+  --acid: #ffc83d;
+  --acid-rgb: 255 200 61;
+  --acid-hover: #ffd76a;
+  --acid-deep: #a06a00;
+  --lime: #ffe082;
+  --lime-rgb: 255 224 130;
+  --panel: #0d162a;
+  --panel-rgb: 13 22 42;
+  --panel-soft: #121e36;
+  --panel-soft-rgb: 18 30 54;
+  --ink: #060b18;
+  --ink-rgb: 6 11 24;
+  --mint: #ffe6a0;
+  --mint-rgb: 255 230 160;
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(90, 150, 255, 0.16), transparent 38rem),
+    radial-gradient(circle at 12% -8%, rgba(255, 200, 61, 0.14), transparent 32rem),
+    radial-gradient(circle at 92% 2%, rgba(120, 170, 255, 0.11), transparent 30rem),
+    radial-gradient(circle at 50% 110%, rgba(40, 82, 160, 0.28), transparent 48rem),
+    #060b18;
+  color: #eef4ff;
+}
+
+body.winter-theme ::selection {
+  background: rgba(255, 200, 61, 0.35);
+  color: #101728;
+}
+
+body.winter-theme .bg-grid-faint {
+  background-image: linear-gradient(rgba(170, 205, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(170, 205, 255, 0.045) 1px, transparent 1px);
+}
+
+body.winter-theme .glass {
+  background: linear-gradient(145deg, rgba(18, 30, 54, 0.9), rgba(8, 14, 28, 0.93));
+  border-color: rgba(160, 200, 255, 0.12);
+}
+
+body.winter-theme .text-gradient {
+  background: linear-gradient(100deg, #ffffff 5%, #ffe6a0 43%, #ffc83d 72%, #8bbcff 105%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+body.winter-theme .text-gradient-soft {
+  background: linear-gradient(100deg, #fff8dd 10%, #ffe29a 55%, #ffc83d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+body.winter-theme .text-shadow-glow {
+  text-shadow: 0 0 32px rgba(255, 200, 61, 0.35);
+}
+
+body.winter-theme .shadow-acid {
+  box-shadow: 0 0 44px rgba(255, 200, 61, 0.24);
+}
+
+body.winter-theme .btn-acid {
+  color: #101728;
+}
+
+body.winter-theme [class*="hover:bg-[#5cffa0]"]:hover {
+  background-color: #ffd76a !important;
+}
+
+/* Тёмные зелёные поверхности -> зимний синий */
+body.winter-theme [class*="bg-[#0b120d]"],
+body.winter-theme [class*="bg-[#030604]"],
+body.winter-theme [class*="bg-[#030805]"],
+body.winter-theme [class*="bg-[#060a07]"],
+body.winter-theme [class*="bg-[#080f0a]"],
+body.winter-theme [class*="bg-[#070b08]"],
+body.winter-theme [class*="bg-[#060b07]"],
+body.winter-theme [class*="bg-[#0a100c]"],
+body.winter-theme [class*="bg-[#080d09]"],
+body.winter-theme [class*="bg-[#060c08]"],
+body.winter-theme [class*="bg-[#0c130e]"],
+body.winter-theme [class*="bg-[#0e1510]"],
+body.winter-theme [class*="bg-[#08120c]"],
+body.winter-theme [class*="bg-[#0c140e]"] {
+  background-color: #0a1326 !important;
+}
+
+body.winter-theme [class*="bg-[#0d1510]"],
+body.winter-theme [class*="bg-[#101711]"] {
+  background-color: #0d1830 !important;
+}
+
+body.winter-theme [class*="bg-[#120d0f]"] {
+  background-color: #140c18 !important;
+}
+
+body.winter-theme [class*="bg-[#041007]"] {
+  background-color: #101728 !important;
+}
+
+body.winter-theme [class*="bg-[#10ff84]"] {
+  background-color: rgba(90, 150, 255, 0.05) !important;
+}
+
+body.winter-theme #upgrade > div:first-child {
+  background: linear-gradient(160deg, #0f1c38 0%, #0a1328 48%, #070d1c 100%) !important;
+}
+
+body.winter-theme #store-promo > div:first-child {
+  background: linear-gradient(155deg, #0e1932, #080f21) !important;
+}
+
+/* Звёзды на фоне */
+.winter-stars {
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.78) 1px, transparent 1.6px),
+    radial-gradient(circle, rgba(255, 225, 150, 0.55) 1px, transparent 1.5px),
+    radial-gradient(circle, rgba(160, 200, 255, 0.5) 1px, transparent 1.4px);
+  background-size: 130px 130px, 210px 210px, 310px 310px;
+  background-position: 10px 20px, 60px 90px, 140px 30px;
+  opacity: 0.33;
+}
+
+/* Снежные шапки на крупных панелях */
+body.winter-theme .winter-capped::before,
+body.winter-theme .case-card::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 4%;
+  right: 4%;
+  height: 24px;
+  pointer-events: none;
+  z-index: 5;
+  background: linear-gradient(#f8fcff, #e4f0ff);
+  clip-path: polygon(
+    0 100%,
+    0 48%,
+    7% 34%,
+    15% 46%,
+    24% 28%,
+    34% 42%,
+    44% 22%,
+    55% 40%,
+    65% 27%,
+    76% 43%,
+    86% 30%,
+    94% 44%,
+    100% 36%,
+    100% 100%
+  );
+  filter: drop-shadow(0 3px 4px rgba(4, 10, 24, 0.25));
+  opacity: 0.96;
+}
+
+body.winter-theme .case-card::before {
+  left: 3%;
+  right: 3%;
+  height: 15px;
+  opacity: 0.82;
+}
+
+.winter-capped {
+  position: relative;
+}
+
+/* Шапка Санты на логотипе */
+.winter-santa-hat {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  width: 24px;
+  height: 20px;
+  left: 50%;
+  top: -13px;
+  transform: translateX(-36%) rotate(-12deg);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+
+body.winter-theme .winter-santa-hat {
+  display: block;
+}
+
+/* Гирлянда */
+.winter-garland {
+  position: relative;
+  height: 38px;
+  width: 100%;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.winter-garland-wire {
+  position: absolute;
+  left: 1%;
+  right: 1%;
+  top: -14px;
+  height: 40px;
+  border-bottom: 2px solid rgba(255, 210, 120, 0.55);
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  box-shadow: 0 2px 10px rgba(255, 200, 61, 0.18);
+}
+
+.winter-bulb {
+  position: absolute;
+  width: 7px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--bulb, #ffc83d);
+  box-shadow: 0 0 10px 2px var(--bulb, #ffc83d);
+  transform: translate(-50%, 0);
+  animation: winter-bulb-glow 2.4s ease-in-out infinite;
+}
+
+.winter-garland-star {
+  position: absolute;
+  top: 2px;
+  font-size: 18px;
+  line-height: 1;
+  color: #ffd76a;
+  text-shadow: 0 0 14px rgba(255, 200, 61, 0.9);
+  animation: winter-star-twinkle 2.8s ease-in-out infinite;
+}
+
+.winter-garland-gift {
+  position: absolute;
+  top: -2px;
+  font-size: 20px;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.35));
+}
+
+@keyframes winter-bulb-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+    box-shadow: 0 0 7px 1px var(--bulb, #ffc83d);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 16px 4px var(--bulb, #ffc83d);
+  }
+}
+
+@keyframes winter-star-twinkle {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+/* Крупные зимние персонажи на фоне */
+.winter-deco {
+  position: fixed;
+  inset: 0;
+  z-index: -5;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.winter-deco span {
+  position: absolute;
+  opacity: 0.16;
+  filter: drop-shadow(0 8px 30px rgba(0, 0, 0, 0.45));
+  user-select: none;
+}
+
+.winter-deco-tree {
+  left: 2%;
+  top: 24%;
+  font-size: 120px;
+  transform: rotate(-6deg);
+}
+
+.winter-deco-snowman {
+  right: 3%;
+  top: 34%;
+  font-size: 112px;
+  transform: rotate(5deg);
+}
+
+.winter-deco-gift-a {
+  left: 8%;
+  top: 8%;
+  font-size: 44px;
+  opacity: 0.35;
+}
+
+.winter-deco-gift-b {
+  right: 10%;
+  top: 6%;
+  font-size: 38px;
+  opacity: 0.3;
+}
+
+.winter-deco-star-a {
+  left: 6%;
+  top: 12%;
+  font-size: 30px;
+  color: #ffd76a;
+  opacity: 0.55;
+}
+
+.winter-deco-star-b {
+  right: 6%;
+  top: 16%;
+  font-size: 24px;
+  color: #ffd76a;
+  opacity: 0.45;
+}
+
+@media (max-width: 900px) {
+  .winter-deco-tree,
+  .winter-deco-snowman {
+    font-size: 72px;
+    opacity: 0.1;
+  }
+
+  .winter-garland {
+    height: 30px;
+  }
+
+  .winter-garland-gift {
+    font-size: 16px;
   }
 }

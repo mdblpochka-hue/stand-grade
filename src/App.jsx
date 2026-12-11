@@ -25,6 +25,7 @@ import {
   unlockAudio,
 } from './sound'
 import { CS2_CURRENCIES, formatCs2Price } from './cs2/currency'
+import { THEME, WINTER_THEME, isWinterSeason } from './theme'
 
 /* ------------------------------------------------------------------ */
 /*  Constants & helpers                                                */
@@ -868,14 +869,14 @@ function LogoMark({ size = 38, className = '' }) {
     >
       <defs>
         <linearGradient id={`lm-${size}`} x1="8" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#ccff33" />
-          <stop offset=".52" stopColor="#35ff87" />
-          <stop offset="1" stopColor="#0d8a4a" />
+          <stop stopColor="var(--lime)" />
+          <stop offset=".52" stopColor="var(--acid)" />
+          <stop offset="1" stopColor="var(--acid-deep)" />
         </linearGradient>
       </defs>
       <path
         d="M24 2.5 42.5 13v22L24 45.5 5.5 35V13L24 2.5Z"
-        fill="#0a120c"
+        fill="var(--ink)"
         stroke={`url(#lm-${size})`}
         strokeWidth="2"
       />
@@ -898,6 +899,17 @@ function Logo({ compact = false, className = '', game = 'stand' }) {
       <div className="relative shrink-0">
         <div className="absolute inset-0 rounded-xl bg-acid/20 blur-lg" />
         <LogoMark size={compact ? 33 : 38} className="relative" />
+        <svg className="winter-santa-hat" viewBox="0 0 32 28" aria-hidden="true">
+          <path
+            d="M3 20C5 11 11 4 20 3c5-.6 9 2 9 6 0 3-2 5-5 5-2 0-3.5-1.4-3.5-3 0-1.4 1.1-2.4 2.4-2.4 1.2 0 2 .8 2 1.8"
+            fill="#d92d3a"
+            stroke="#9e1728"
+            strokeWidth="1"
+            strokeLinejoin="round"
+          />
+          <rect x="1.5" y="18" width="23" height="7" rx="3.5" fill="#f4f9ff" />
+          <circle cx="27" cy="23.5" r="3.6" fill="#f4f9ff" />
+        </svg>
       </div>
       <div className="leading-none">
         <div className="font-display text-[13px] font-extrabold tracking-[-0.03em] text-white sm:text-[15px]">
@@ -1041,7 +1053,7 @@ function GoldBalance({ value, size = 'md', className = '' }) {
   )
 }
 
-function CaseCrate({ accent = '#35ff87', skin, className = '' }) {
+function CaseCrate({ accent = THEME.accent, skin, className = '' }) {
   const rawId = useId()
   const uid = rawId.replace(/[^a-zA-Z0-9]/g, '')
   const top = `ct-${uid}`
@@ -1699,7 +1711,7 @@ function MobileDock({
 /* ------------------------------------------------------------------ */
 
 function CaseCard({ caseData, onOpen, index, user, now }) {
-  const accent = caseData.accent || '#35ff87'
+  const accent = caseData.accent || THEME.accent
   const topPrize = caseData.topPrize || caseData.contents[0]
   const featured =
     caseData.contents.find((item) => item.id === caseData.featuredSkinId) || topPrize
@@ -1727,7 +1739,7 @@ function CaseCard({ caseData, onOpen, index, user, now }) {
           onOpen(caseData)
         }
       }}
-      className="group relative cursor-pointer overflow-hidden rounded-[22px] border border-white/[0.075] bg-panel transition duration-300 hover:-translate-y-1 hover:border-white/[0.15] hover:shadow-[0_24px_70px_rgba(0,0,0,.38)] fade-up"
+      className="case-card group relative cursor-pointer overflow-hidden rounded-[22px] border border-white/[0.075] bg-panel transition duration-300 hover:-translate-y-1 hover:border-white/[0.15] hover:shadow-[0_24px_70px_rgba(0,0,0,.38)] fade-up"
       style={{ animationDelay: `${index * 55}ms` }}
     >
       <div
@@ -2267,7 +2279,7 @@ function GlyphCardBack({ deck, className = '' }) {
   )
 }
 
-const GLYPH_CONFETTI_COLORS = ['#35ff87', '#ffcf4d', '#5effc9', '#c08bff', '#ff7ad9', '#ffffff']
+const GLYPH_CONFETTI_COLORS = [THEME.accent, '#ffcf4d', '#5effc9', '#c08bff', '#ff7ad9', '#ffffff']
 
 function dropProfitTier(prices, cost) {
   const priceList = (prices || []).map((price) => Number(price) || 0)
@@ -3442,7 +3454,7 @@ function ProbabilityWheel({ chance = 35, roll = null, guaranteed = false, size =
         className="absolute rounded-full transition-[background] duration-300"
         style={{
           inset: 8,
-          background: `conic-gradient(from ${180 - animatedGreen * 1.8}deg, #35ff87 0deg ${animatedGreen * 3.6}deg, rgba(255,93,122,.3) ${animatedGreen * 3.6}deg 360deg)`,
+          background: `conic-gradient(from ${180 - animatedGreen * 1.8}deg, var(--acid) 0deg ${animatedGreen * 3.6}deg, rgba(255,93,122,.3) ${animatedGreen * 3.6}deg 360deg)`,
           filter: green ? 'drop-shadow(0 0 16px rgba(53,255,135,.16))' : 'none',
         }}
       />
@@ -3741,7 +3753,7 @@ function CraftSection({ user, token, onUpdate, onToast }) {
                         active ? 'ring-2 ring-acid/70' : 'hover:border-white/20',
                         blocked && 'opacity-35',
                       )}
-                      style={{ borderColor: active ? '#35ff87' : `${meta.color}22` }}
+                      style={{ borderColor: active ? 'var(--acid)' : `${meta.color}22` }}
                     >
                       <div className="relative h-[62px] w-full">
                         <SkinVisual skin={item} className="h-full w-full" showRarity={false} />
@@ -4465,7 +4477,7 @@ function BattleSection({ cases, user, token, fast, onUpdate, onToast }) {
                       key: 'player',
                       name: user.username,
                       tag: 'Ты',
-                      tone: '#35ff87',
+                      tone: THEME.accent,
                       reel: roundReels?.player || [],
                       drops: playerDrops,
                       total: result.playerTotal,
@@ -4741,10 +4753,66 @@ function WinterSnow() {
   )
 }
 
-function isWinterSeason(date = new Date()) {
-  const month = date.getMonth()
-  const day = date.getDate()
-  return month === 10 || month === 11 || (month === 0 && day <= 15)
+function WinterGarland({ className = '' }) {
+  const bulbs = useMemo(
+    () =>
+      Array.from({ length: 22 }, (_, index) => {
+        const left = 3 + (index * 94) / 21
+        const top = 8 + Math.sin((left / 100) * Math.PI) * 14
+        const colors = ['#ffc83d', '#ff5d7a', '#7bdcff', '#ffe29a']
+        return {
+          left,
+          top,
+          delay: (index % 7) * 0.28,
+          color: colors[index % colors.length],
+        }
+      }),
+    [],
+  )
+
+  return (
+    <div className={cx('winter-garland', className)} aria-hidden="true">
+      <span className="winter-garland-wire" />
+      {bulbs.map((bulb) => (
+        <span
+          key={`${bulb.left}-${bulb.top}`}
+          className="winter-bulb"
+          style={{
+            left: `${bulb.left}%`,
+            top: `${bulb.top}px`,
+            '--bulb': bulb.color,
+            animationDelay: `${bulb.delay}s`,
+          }}
+        />
+      ))}
+      <span className="winter-garland-star" style={{ left: '2%' }}>
+        ★
+      </span>
+      <span className="winter-garland-star" style={{ right: '2%' }}>
+        ★
+      </span>
+      <span className="winter-garland-gift" style={{ left: '12%' }}>
+        🎁
+      </span>
+      <span className="winter-garland-gift" style={{ right: '12%' }}>
+        🎁
+      </span>
+    </div>
+  )
+}
+
+function WinterDecor() {
+  if (!WINTER_THEME) return null
+  return (
+    <div className="winter-deco" aria-hidden="true">
+      <span className="winter-deco-tree">🎄</span>
+      <span className="winter-deco-snowman">⛄</span>
+      <span className="winter-deco-gift-a">🎁</span>
+      <span className="winter-deco-gift-b">🎁</span>
+      <span className="winter-deco-star-a">★</span>
+      <span className="winter-deco-star-b">★</span>
+    </div>
+  )
 }
 
 function WinterEventBar({ event, onNavigate }) {
@@ -5862,7 +5930,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                       className="absolute inset-[5px] rounded-full sm:inset-[7px] md:inset-[8px]"
                       style={{
                         background: chance
-                          ? `conic-gradient(from ${180 - displayChance * 1.8}deg, #35ff87 0deg ${displayChance * 3.6}deg, rgba(255,93,122,.24) ${displayChance * 3.6}deg 360deg)`
+                          ? `conic-gradient(from ${180 - displayChance * 1.8}deg, var(--acid) 0deg ${displayChance * 3.6}deg, rgba(255,93,122,.24) ${displayChance * 3.6}deg 360deg)`
                           : 'conic-gradient(rgba(255,255,255,.07) 0deg 360deg)',
                         filter: chance ? 'drop-shadow(0 0 16px rgba(53,255,135,.16))' : 'none',
                       }}
@@ -6905,7 +6973,7 @@ function ToastStack({ toasts, onDismiss }) {
             ? '#ff7189'
             : toast.type === 'info'
               ? '#8adfff'
-              : '#35ff87'
+              : THEME.accent
         return (
           <div
             key={toast.id}
@@ -7051,6 +7119,9 @@ function LoginScreen({ onLogin, onRegister, notice }) {
       <div className="absolute bottom-[-220px] left-1/3 h-[420px] w-[520px] rounded-full bg-[#16ff9b]/[0.05] blur-[120px]" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-acid/50 to-transparent" />
       {isWinterSeason() && <WinterSnow />}
+      {isWinterSeason() && (
+        <WinterGarland className="pointer-events-none fixed inset-x-0 top-0 z-20 px-3 sm:px-8" />
+      )}
 
       <div className="relative mx-auto grid min-h-screen max-w-[1320px] items-center gap-10 px-5 py-8 lg:grid-cols-[1.1fr_.9fr] lg:gap-16 lg:px-10">
         <div className="hidden lg:block">
@@ -7088,7 +7159,7 @@ function LoginScreen({ onLogin, onRegister, notice }) {
 
           <div className="mt-9 flex max-w-[600px] items-end gap-3">
             <div className="relative flex flex-1 items-center justify-center rounded-[24px] border border-white/[0.07] bg-[radial-gradient(circle_at_50%_60%,rgba(53,255,135,.09),transparent_65%)] py-4">
-              <CaseCrate accent="#35ff87" skin={LOGIN_CRATE_SKIN} className="h-40 w-full" />
+              <CaseCrate accent={THEME.accent} skin={LOGIN_CRATE_SKIN} className="h-40 w-full" />
             </div>
             <div className="w-[190px] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0c130e]">
               <SkinVisual skin={LOGIN_FEATURED_SKIN} className="h-24 w-full" />
@@ -7345,7 +7416,7 @@ function CaseUpgradeWheel({ chance, roll, spinKey, duration, multiplier, guarant
   )
 }
 
-function CaseRevealGrid({ results = [], shown = 0, caseData, accent = '#35ff87' }) {
+function CaseRevealGrid({ results = [], shown = 0, caseData, accent = THEME.accent }) {
   const count = results.length
   const gridClass =
     count <= 1
@@ -7567,7 +7638,7 @@ function CaseModal({
   const pityDry = Math.max(0, Number(user.pity?.[caseData.id]?.dry) || 0)
   const naturalRare = Number(caseData.naturalRareChance) || 0
   const rareChanceNow = Math.min(100, naturalRare + pityDry)
-  const accent = caseData.accent || '#35ff87'
+  const accent = caseData.accent || THEME.accent
   const freeCooldownIn =
     isFree && !promoFree && user.nextFreeCaseAt
       ? Math.max(0, new Date(user.nextFreeCaseAt).getTime() - now)
@@ -9305,7 +9376,7 @@ function SettingToggle({ icon, title, description, active, onToggle }) {
 
 const APPLICATION_TYPE_META = {
   admin: { label: 'Админка', icon: 'shield', color: '#7bdcff' },
-  gold: { label: 'Голда', icon: 'coin', color: '#35ff87' },
+  gold: { label: 'Голда', icon: 'coin', color: THEME.accent },
   promo: { label: 'Промокод', icon: 'ticket', color: '#ffcf4d' },
 }
 
@@ -10680,7 +10751,7 @@ function HistoryModal({ token, onClose, onToast }) {
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
                         style={{
                           backgroundColor: entry.won ? 'rgba(53,255,135,.1)' : 'rgba(255,255,255,.04)',
-                          color: entry.won ? '#35ff87' : 'rgba(255,255,255,.35)',
+                          color: entry.won ? THEME.accent : 'rgba(255,255,255,.35)',
                         }}
                       >
                         <Icon name="flame" size={14} />
@@ -10804,6 +10875,11 @@ export default function App() {
     document.body.classList.toggle('cs2-mode', displayGame === 'cs2')
     return () => document.body.classList.remove('cs2-mode')
   }, [siteMode, cs2Currency, displayGame])
+
+  useEffect(() => {
+    document.body.classList.toggle('winter-theme', WINTER_THEME)
+    return () => document.body.classList.remove('winter-theme')
+  }, [])
 
   // Разблокируем Web Audio на первом же жесте пользователя.
   // Иначе первый звук после async-запроса может остаться в suspended-контексте.
@@ -11172,10 +11248,12 @@ export default function App() {
 
   return (
     <div key={user.id} className="relative min-h-screen overflow-x-hidden">
-      {status.event?.active && <WinterSnow />}
+      {WINTER_THEME && <WinterSnow />}
+      <WinterDecor />
 
       <div className="pointer-events-none fixed inset-0 -z-10">
         <div className="absolute inset-0 bg-grid-faint opacity-30" />
+        {WINTER_THEME && <div className="winter-stars absolute inset-0" />}
         <div className="absolute -left-40 top-32 h-[460px] w-[460px] rounded-full bg-acid/[0.045] blur-[130px]" />
         <div className="absolute right-[-180px] top-[38%] h-[520px] w-[520px] rounded-full bg-lime/[0.035] blur-[140px]" />
         <div className="absolute bottom-0 left-1/2 h-[420px] w-[780px] -translate-x-1/2 rounded-full bg-[#10ff84]/[0.028] blur-[140px]" />
@@ -11205,6 +11283,9 @@ export default function App() {
         onLogout={logout}
       />
       {status.event?.active && <WinterEventBar event={status.event} onNavigate={navigate} />}
+      {WINTER_THEME && (
+        <WinterGarland className="relative z-20 mx-auto max-w-[1540px] px-3 sm:px-6 xl:px-8" />
+      )}
 
       <main className="relative mx-auto max-w-[1540px] px-3 pb-28 sm:px-6 xl:pb-10 xl:px-8">
         <div key={activeSection} className="fade-up">
