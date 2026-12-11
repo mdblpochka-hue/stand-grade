@@ -2750,6 +2750,9 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast }) {
 
   return (
     <section id="glyphs" className="pt-10 sm:pt-14">
+      {upgradePhase === 'result' && upgradeResults.length > 0 && (
+        <UpgradeFx won={upgradeResults.some((item) => item.won)} />
+      )}
       <SectionHeading
         eyebrow="Glyph cards"
         title="Глифы"
@@ -4815,6 +4818,108 @@ function WinterDecor() {
   )
 }
 
+/**
+ * Вспышка, осколки/конфетти и подпись при результате апгрейда.
+ * Работает и в обычной, и в новогодней теме: цвета берутся из сезона.
+ */
+function UpgradeFx({ won }) {
+  const [visible, setVisible] = useState(true)
+
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(false), 2000)
+    return () => clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
+    if (won) return undefined
+    const root = document.getElementById('root')
+    root?.classList.add('upgrade-fx-shake')
+    const timer = setTimeout(() => root?.classList.remove('upgrade-fx-shake'), 500)
+    return () => {
+      clearTimeout(timer)
+      root?.classList.remove('upgrade-fx-shake')
+    }
+  }, [won])
+
+  const particles = useMemo(() => {
+    const count = won ? 52 : 38
+    const palette = won
+      ? WINTER_THEME
+        ? ['#35ff87', '#ffc83d', '#fff3c4', '#8bbcff']
+        : ['#35ff87', '#ccff33', '#d9ffe9', '#ffffff']
+      : WINTER_THEME
+        ? ['#ff5d7a', '#ff9aac', '#bfe9ff', '#7bdcff']
+        : ['#ff5d7a', '#ff9aac', '#ff7189', '#a93045']
+
+    return Array.from({ length: count }, (_, index) => {
+      if (won) {
+        const angle = Math.random() * Math.PI * 2
+        const distance = 70 + Math.random() * 300
+        return {
+          left: 50 + (Math.random() * 26 - 13),
+          top: 42 + (Math.random() * 18 - 9),
+          dx: Math.cos(angle) * distance,
+          dy: Math.sin(angle) * distance - 60,
+          rot: Math.random() * 720 - 360,
+          delay: Math.random() * 0.15,
+          duration: 0.9 + Math.random() * 0.8,
+          size: 4 + Math.random() * 7,
+          round: Math.random() > 0.45,
+          color: palette[index % palette.length],
+        }
+      }
+      return {
+        left: 50 + (Math.random() * 60 - 30),
+        top: 40 + Math.random() * 15,
+        dx: (Math.random() * 2 - 1) * 240,
+        dy: 160 + Math.random() * 260,
+        rot: Math.random() * 900 - 450,
+        delay: Math.random() * 0.2,
+        duration: 1 + Math.random() * 0.8,
+        size: 5 + Math.random() * 9,
+        round: Math.random() > 0.6,
+        color: palette[index % palette.length],
+      }
+    })
+  }, [won])
+
+  if (!visible) return null
+  const color = won ? (WINTER_THEME ? '#ffc83d' : '#35ff87') : '#ff5d7a'
+
+  return createPortal(
+    <div
+      className={cx('upgrade-fx', won ? 'is-win' : 'is-loss')}
+      style={{ '--fx-color': color }}
+      aria-hidden="true"
+    >
+      <div className="upgrade-fx-flash" />
+      <div className="upgrade-fx-ring" />
+      <div className="upgrade-fx-ring is-delayed" />
+      {!won && <div className="upgrade-fx-vignette" />}
+      <div className="upgrade-fx-label">{won ? 'УСПЕХ' : 'ПРОВАЛ'}</div>
+      {particles.map((particle, index) => (
+        <span
+          key={index}
+          className={cx('upgrade-fx-particle', particle.round && 'is-round')}
+          style={{
+            left: `${particle.left}%`,
+            top: `${particle.top}%`,
+            width: particle.size,
+            height: particle.round ? particle.size : particle.size * 1.9,
+            backgroundColor: particle.color,
+            '--dx': `${particle.dx}px`,
+            '--dy': `${particle.dy}px`,
+            '--rot': `${particle.rot}deg`,
+            animationDelay: `${particle.delay}s`,
+            animationDuration: `${particle.duration}s`,
+          }}
+        />
+      ))}
+    </div>,
+    document.body,
+  )
+}
+
 function WinterEventBar({ event, onNavigate }) {
   if (!event?.active) return null
   const endsAt = new Date(event.endsAt)
@@ -5578,6 +5683,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
 
   return (
     <section id="upgrade" className="pt-5 sm:pt-7">
+      {result && <UpgradeFx won={result.won} />}
       <div className="relative overflow-hidden rounded-[26px] border border-acid/[0.14] bg-[linear-gradient(160deg,#0e1b12_0%,#0a120d_48%,#080d09_100%)] shadow-[0_40px_130px_-40px_rgba(0,0,0,.9)] sm:rounded-[30px]">
         <div className="pointer-events-none absolute inset-0 bg-grid-faint opacity-30" />
         <div className="pointer-events-none absolute -left-24 -top-28 h-80 w-80 rounded-full bg-acid/[0.13] blur-[110px]" />
@@ -8096,6 +8202,9 @@ function CaseModal({
         if (event.target === event.currentTarget) requestClose()
       }}
     >
+      {upgradePhase === 'result' && upgradeResults.length > 0 && (
+        <UpgradeFx won={upgradeResults.some((item) => item.won)} />
+      )}
       <div className="relative flex h-full w-full max-w-[1400px] flex-col overflow-hidden border border-white/[0.09] bg-[#0a100c] shadow-panel sm:h-auto sm:max-h-[94vh] sm:rounded-[26px]">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] bg-[#0d1510]/95 px-4 py-3 backdrop-blur sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
