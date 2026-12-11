@@ -245,16 +245,19 @@ export function playCaseResult(rarity = 'Common') {
 /**
  * Результат апгрейда. Победа — сгенерированный WAV-стингер,
  * провал — синтезированный кибер-сброс (см. playUpgradeLoseSound).
+ * В новогоднем сезоне используются отдельные зимние звуки.
  */
 export function playUpgradeResult(won) {
   if (!enabled) return
   lastResultSoundAt = Date.now()
+  if (isWinterTheme()) {
+    if (won) playWinterUpgradeWin()
+    else playWinterUpgradeLose()
+    return
+  }
   if (!won) {
     playUpgradeLoseSound()
     return
-  }
-  if (isWinterTheme()) {
-    winterSparkle(1046.5, 0.012)
   }
   const ctx = ensureContext()
   if (!ctx) return
@@ -269,6 +272,35 @@ export function playUpgradeResult(won) {
   // Догружаем на будущее, а текущий результат озвучиваем синтезом.
   loadUpgradeSfx('win')
   synthUpgradeWin()
+}
+
+/** Победный зимний апгрейд: колокольчики + тёплый аккорд. */
+function playWinterUpgradeWin() {
+  const melody = [1046.5, 1318.51, 1567.98, 2093]
+  melody.forEach((freq, index) => {
+    bell(freq, { duration: 0.5, gain: 0.024, delay: index * 0.085 })
+  })
+  tone({ freq: 261.63, duration: 0.75, type: 'triangle', gain: 0.018 })
+  tone({ freq: 392, duration: 0.7, type: 'sine', gain: 0.012, delay: 0.05 })
+  tone({ freq: 523.25, duration: 0.55, type: 'sine', gain: 0.01, delay: 0.12 })
+  bell(2637.02, { duration: 0.45, gain: 0.01, delay: 0.48 })
+  bell(3135.96, { duration: 0.4, gain: 0.008, delay: 0.56 })
+}
+
+/** Проигранный зимний апгрейд: ледяной спад и низкий колокол. */
+function playWinterUpgradeLose() {
+  const melody = [659.25, 523.25, 392, 311.13]
+  melody.forEach((freq, index) => {
+    bell(freq, {
+      duration: 0.48,
+      gain: Math.max(0.008, 0.018 - index * 0.002),
+      delay: index * 0.105,
+    })
+  })
+  tone({ freq: 1800, slideTo: 420, duration: 0.1, type: 'sine', gain: 0.009 })
+  tone({ freq: 240, slideTo: 128, duration: 0.45, type: 'triangle', gain: 0.018, delay: 0.1 })
+  tone({ freq: 1400, slideTo: 260, duration: 0.5, type: 'sine', gain: 0.007, delay: 0.05 })
+  bell(196, { duration: 0.5, gain: 0.012, delay: 0.36 })
 }
 
 function distortionCurve(amount = 2.3) {
