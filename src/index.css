@@ -1237,3 +1237,22 @@ body.winter-theme .winter-santa-hat {
     font-size: 16px;
   }
 }
+
+/* Возвращаем фирменные неоново-зелёные кнопки и логотип */
+body.winter-theme .logo-glow {
+  background-color: rgba(53, 255, 135, 0.22) !important;
+}
+
+body.winter-theme .btn-acid,
+body.winter-theme button[class~="bg-acid"] {
+  background-color: #35ff87 !important;
+  border-color: #35ff87 !important;
+  color: #041007 !important;
+  box-shadow: 0 0 30px rgba(53, 255, 135, 0.22);
+}
+
+body.winter-theme .btn-acid:hover,
+body.winter-theme button[class~="bg-acid"]:hover {
+  background-color: #67ffa7 !important;
+  box-shadow: 0 0 44px rgba(53, 255, 135, 0.3) !important;
+}

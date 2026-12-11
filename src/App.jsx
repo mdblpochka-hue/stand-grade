@@ -869,14 +869,14 @@ function LogoMark({ size = 38, className = '' }) {
     >
       <defs>
         <linearGradient id={`lm-${size}`} x1="8" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
-          <stop stopColor="var(--lime)" />
-          <stop offset=".52" stopColor="var(--acid)" />
-          <stop offset="1" stopColor="var(--acid-deep)" />
+          <stop stopColor="#ccff33" />
+          <stop offset=".52" stopColor="#35ff87" />
+          <stop offset="1" stopColor="#0d8a4a" />
         </linearGradient>
       </defs>
       <path
         d="M24 2.5 42.5 13v22L24 45.5 5.5 35V13L24 2.5Z"
-        fill="var(--ink)"
+        fill="#0a120c"
         stroke={`url(#lm-${size})`}
         strokeWidth="2"
       />
@@ -897,7 +897,7 @@ function Logo({ compact = false, className = '', game = 'stand' }) {
   return (
     <div className={cx('flex items-center gap-2.5', className)}>
       <div className="relative shrink-0">
-        <div className="absolute inset-0 rounded-xl bg-acid/20 blur-lg" />
+        <div className="logo-glow absolute inset-0 rounded-xl bg-acid/20 blur-lg" />
         <LogoMark size={compact ? 33 : 38} className="relative" />
         <svg className="winter-santa-hat" viewBox="0 0 32 28" aria-hidden="true">
           <path
@@ -915,11 +915,11 @@ function Logo({ compact = false, className = '', game = 'stand' }) {
         <div className="font-display text-[13px] font-extrabold tracking-[-0.03em] text-white sm:text-[15px]">
           {isCs2 ? (
             <>
-              CS2 <span className="text-acid">DROP</span>
+              CS2 <span className="text-[#35ff87]">DROP</span>
             </>
           ) : (
             <>
-              STAND <span className="text-acid">GRADE</span>
+              STAND <span className="text-[#35ff87]">GRADE</span>
             </>
           )}
         </div>
@@ -7021,11 +7021,11 @@ function BootScreen({ game = 'stand' }) {
         <div className="mt-5 font-display text-[16px] font-black tracking-[-0.03em] text-white">
           {isCs2 ? (
             <>
-              CS2 <span className="text-acid">DROP</span>
+              CS2 <span className="text-[#35ff87]">DROP</span>
             </>
           ) : (
             <>
-              STAND <span className="text-acid">GRADE</span>
+              STAND <span className="text-[#35ff87]">GRADE</span>
             </>
           )}
         </div>
