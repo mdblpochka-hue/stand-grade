@@ -2323,7 +2323,7 @@ function GlyphConfetti() {
   )
 }
 
-function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast }) {
+function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast, onUpgradeFx }) {
   const session = user.glyphDrop || null
   const [activeDeckId, setActiveDeckId] = useState(null)
   const [modalOpen, setModalOpen] = useState(false)
@@ -2440,6 +2440,7 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast }) {
         packEmpty = !pending.glyphDrop || left <= 0
       }
       playUpgradeResult(wins > 0)
+      onUpgradeFx?.(wins > 0)
       onToast(
         `x${upgradeMultiplier}: успешно ${wins} из ${upgradeResults.length}${compensationTotal > 0 ? ` · компенсация +${formatPrice(compensationTotal)}` : ''}${losses > 0 ? ` · сгорело карт: ${losses}` : ''}`,
         wins > 0 ? 'success' : 'error',
@@ -2455,7 +2456,7 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast }) {
       stopSound()
       if (stopSoundRef.current === stopSound) stopSoundRef.current = null
     }
-  }, [upgradePhase, upgradeResults, upgradeDuration, upgradeMultiplier, onUpdate, onToast])
+  }, [upgradePhase, upgradeResults, upgradeDuration, upgradeMultiplier, onUpdate, onToast, onUpgradeFx])
 
   function resetUpgrade() {
     setUpgradePhase(null)
@@ -2750,9 +2751,6 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast }) {
 
   return (
     <section id="glyphs" className="pt-10 sm:pt-14">
-      {upgradePhase === 'result' && upgradeResults.length > 0 && (
-        <UpgradeFx won={upgradeResults.some((item) => item.won)} />
-      )}
       <SectionHeading
         eyebrow="Glyph cards"
         title="Глифы"
@@ -5366,7 +5364,7 @@ function PromoSection({ promos, user, token, cases = [], event, onUpdate, onToas
   )
 }
 
-function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, onToast }) {
+function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, onToast, onUpgradeFx }) {
   const inventory = user.inventory
   const [baseIds, setBaseIds] = useState(() => (inventory[0] ? [inventory[0].instanceId] : []))
   const [targetId, setTargetId] = useState(null)
@@ -5523,6 +5521,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
       setBoost(0)
       setCustomChance('')
       playUpgradeResult(spin.data.won)
+      onUpgradeFx?.(spin.data.won)
       onToast(
         spin.data.message || (spin.data.won ? `Апгрейд успешен: ${spin.data.targetSkin.name}` : 'Апгрейд не удался'),
         spin.data.won ? 'success' : 'error',
@@ -5533,7 +5532,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
       cancelAnimationFrame(frame)
       clearTimeout(timer)
     }
-  }, [spin, duration, onUpdate, onToast])
+  }, [spin, duration, onUpdate, onToast, onUpgradeFx])
 
   function resetWheel() {
     setSpin(null)
@@ -5690,7 +5689,6 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
 
   return (
     <section id="upgrade" className="pt-5 sm:pt-7">
-      {result && <UpgradeFx won={result.won} />}
       <div className="relative overflow-hidden rounded-[26px] border border-acid/[0.14] bg-[linear-gradient(160deg,#0e1b12_0%,#0a120d_48%,#080d09_100%)] shadow-[0_40px_130px_-40px_rgba(0,0,0,.9)] sm:rounded-[30px]">
         <div className="pointer-events-none absolute inset-0 bg-grid-faint opacity-30" />
         <div className="pointer-events-none absolute -left-24 -top-28 h-80 w-80 rounded-full bg-acid/[0.13] blur-[110px]" />
@@ -7710,6 +7708,7 @@ function CaseModal({
   onDonate,
   onGoInventory,
   onToggleFast,
+  onUpgradeFx,
 }) {
   const [count, setCount] = useState(1)
   const [reels, setReels] = useState(() => [makePreviewReel(caseData)])
@@ -8141,6 +8140,7 @@ function CaseModal({
       setUpgrading(false)
       setUpgradePhase('result')
       playUpgradeResult(wins > 0)
+      onUpgradeFx?.(wins > 0)
       onToast(
         `x${upgradeMultiplier}: успешно ${wins} из ${upgradeResults.length}`,
         wins > 0 ? 'success' : 'error',
@@ -8151,7 +8151,7 @@ function CaseModal({
       stopSound()
       if (stopSoundRef.current === stopSound) stopSoundRef.current = null
     }
-  }, [upgradePhase, upgradeResults, duration, upgradeMultiplier, onUpdate, onToast])
+  }, [upgradePhase, upgradeResults, duration, upgradeMultiplier, onUpdate, onToast, onUpgradeFx])
 
   function goInventory() {
     onClose()
@@ -8209,9 +8209,6 @@ function CaseModal({
         if (event.target === event.currentTarget) requestClose()
       }}
     >
-      {upgradePhase === 'result' && upgradeResults.length > 0 && (
-        <UpgradeFx won={upgradeResults.some((item) => item.won)} />
-      )}
       <div className="relative flex h-full w-full max-w-[1400px] flex-col overflow-hidden border border-white/[0.09] bg-[#0a100c] shadow-panel sm:h-auto sm:max-h-[94vh] sm:rounded-[26px]">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] bg-[#0d1510]/95 px-4 py-3 backdrop-blur sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
@@ -10971,7 +10968,9 @@ export default function App() {
     }
   })
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled())
+  const [upgradeFx, setUpgradeFx] = useState(null)
   const toastIdRef = useRef(0)
+  const upgradeFxIdRef = useRef(0)
   const lastUnseenRef = useRef(0)
   const now = useNow()
   const displayGame = token ? siteMode : 'stand'
@@ -11047,6 +11046,11 @@ export default function App() {
 
   const dismissToast = useCallback((id) => {
     setToasts((previous) => previous.filter((toast) => toast.id !== id))
+  }, [])
+
+  const triggerUpgradeFx = useCallback((won) => {
+    upgradeFxIdRef.current += 1
+    setUpgradeFx({ id: upgradeFxIdRef.current, won: Boolean(won) })
   }, [])
 
   useEffect(() => {
@@ -11414,6 +11418,7 @@ export default function App() {
               onToggleFast={toggleFast}
               onUpdate={applyUpdate}
               onToast={pushToast}
+              onUpgradeFx={triggerUpgradeFx}
             />
           )}
 
@@ -11432,6 +11437,7 @@ export default function App() {
               fast={fast}
               onUpdate={applyUpdate}
               onToast={pushToast}
+              onUpgradeFx={triggerUpgradeFx}
             />
           )}
 
@@ -11514,6 +11520,8 @@ export default function App() {
         activeSection={activeSection}
       />
 
+      {upgradeFx && <UpgradeFx key={upgradeFx.id} won={upgradeFx.won} />}
+
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
       {activeCase && (
@@ -11529,6 +11537,7 @@ export default function App() {
           onDonate={() => setDonateOpen(true)}
           onGoInventory={() => navigate('inventory')}
           onToggleFast={toggleFast}
+          onUpgradeFx={triggerUpgradeFx}
         />
       )}
 
