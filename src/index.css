@@ -1279,7 +1279,14 @@ body.winter-theme button[class~="bg-acid"]:hover {
 }
 
 .upgrade-fx.is-loss .upgrade-fx-flash {
-  background: radial-gradient(circle at 50% 45%, #ff5d7a 0%, transparent 60%);
+  background: radial-gradient(
+    circle at 50% 50%,
+    transparent 0%,
+    rgba(255, 93, 122, 0.14) 68%,
+    rgba(255, 93, 122, 0.32) 100%
+  );
+  animation-duration: 0.95s;
+  mix-blend-mode: normal;
 }
 
 .upgrade-fx-ring {
@@ -1307,9 +1314,27 @@ body.winter-theme button[class~="bg-acid"]:hover {
 .upgrade-fx-vignette {
   position: absolute;
   inset: 0;
-  box-shadow: inset 0 0 130px 18px rgba(255, 93, 122, 0.42);
+  box-shadow: inset 0 0 160px 30px rgba(255, 93, 122, 0.32);
   opacity: 0;
-  animation: upgrade-fx-vignette 0.9s ease-out forwards;
+  animation: upgrade-fx-vignette 1.2s ease-out forwards;
+}
+
+.upgrade-fx-cracks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  animation: upgrade-fx-cracks 1s ease-out forwards;
+  filter: drop-shadow(0 0 4px rgba(255, 93, 122, 0.4));
+}
+
+.upgrade-fx-cracks path {
+  fill: none;
+  stroke: rgba(255, 120, 145, 0.42);
+  stroke-width: 1;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
 }
 
 .upgrade-fx-label {
@@ -1325,6 +1350,15 @@ body.winter-theme button[class~="bg-acid"]:hover {
   color: var(--fx-color, #35ff87);
   text-shadow: 0 0 26px var(--fx-color, #35ff87), 0 0 70px var(--fx-color, #35ff87);
   animation: upgrade-fx-label 1.7s cubic-bezier(0.2, 0.85, 0.2, 1) forwards;
+}
+
+.upgrade-fx.is-loss .upgrade-fx-label {
+  top: 46%;
+  font-size: clamp(20px, 4.2vw, 44px);
+  letter-spacing: 0.14em;
+  color: #ff9aac;
+  text-shadow: 0 0 18px rgba(255, 93, 122, 0.55);
+  animation-duration: 1.9s;
 }
 
 .upgrade-fx-particle {
@@ -1343,11 +1377,7 @@ body.winter-theme button[class~="bg-acid"]:hover {
 }
 
 .upgrade-fx.is-loss .upgrade-fx-particle {
-  animation-name: upgrade-fx-shard;
-}
-
-#root.upgrade-fx-shake {
-  animation: upgrade-fx-shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  animation-name: upgrade-fx-ash;
 }
 
 @keyframes upgrade-fx-flash {
@@ -1425,36 +1455,33 @@ body.winter-theme button[class~="bg-acid"]:hover {
   }
 }
 
-@keyframes upgrade-fx-shard {
+@keyframes upgrade-fx-ash {
   0% {
     opacity: 0;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.9);
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.5);
   }
-  10% {
-    opacity: 1;
+  15% {
+    opacity: 0.85;
   }
   100% {
     opacity: 0;
-    transform: translate3d(var(--dx), var(--dy), 0) rotate(var(--rot)) scale(0.6);
+    transform: translate3d(var(--dx), var(--dy), 0) rotate(var(--rot)) scale(0.75);
   }
 }
 
-@keyframes upgrade-fx-shake {
-  10%,
-  90% {
-    transform: translate3d(-2px, 0, 0);
+@keyframes upgrade-fx-cracks {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
   }
-  20%,
-  80% {
-    transform: translate3d(4px, 0, 0);
+  15% {
+    opacity: 0.8;
   }
-  30%,
-  50%,
-  70% {
-    transform: translate3d(-6px, 0, 0);
+  65% {
+    opacity: 0.45;
   }
-  40%,
-  60% {
-    transform: translate3d(6px, 0, 0);
+  100% {
+    opacity: 0;
+    transform: scale(1.03);
   }
 }

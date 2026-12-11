@@ -4830,19 +4830,8 @@ function UpgradeFx({ won }) {
     return () => clearTimeout(timer)
   }, [])
 
-  useEffect(() => {
-    if (won) return undefined
-    const root = document.getElementById('root')
-    root?.classList.add('upgrade-fx-shake')
-    const timer = setTimeout(() => root?.classList.remove('upgrade-fx-shake'), 500)
-    return () => {
-      clearTimeout(timer)
-      root?.classList.remove('upgrade-fx-shake')
-    }
-  }, [won])
-
   const particles = useMemo(() => {
-    const count = won ? 52 : 38
+    const count = won ? 52 : 40
     const palette = won
       ? WINTER_THEME
         ? ['#35ff87', '#ffc83d', '#fff3c4', '#8bbcff']
@@ -4868,16 +4857,17 @@ function UpgradeFx({ won }) {
           color: palette[index % palette.length],
         }
       }
+      const rises = Math.random() > 0.7
       return {
-        left: 50 + (Math.random() * 60 - 30),
-        top: 40 + Math.random() * 15,
-        dx: (Math.random() * 2 - 1) * 240,
-        dy: 160 + Math.random() * 260,
-        rot: Math.random() * 900 - 450,
-        delay: Math.random() * 0.2,
-        duration: 1 + Math.random() * 0.8,
-        size: 5 + Math.random() * 9,
-        round: Math.random() > 0.6,
+        left: 50 + (Math.random() * 62 - 31),
+        top: 34 + Math.random() * 30,
+        dx: (Math.random() * 2 - 1) * (rises ? 110 : 200),
+        dy: rises ? -(70 + Math.random() * 160) : 180 + Math.random() * 320,
+        rot: Math.random() * 720 - 360,
+        delay: Math.random() * 0.3,
+        duration: 1.2 + Math.random() * 1,
+        size: 3 + Math.random() * 6,
+        round: Math.random() > 0.55,
         color: palette[index % palette.length],
       }
     })
@@ -4894,9 +4884,26 @@ function UpgradeFx({ won }) {
     >
       <div className="upgrade-fx-flash" />
       <div className="upgrade-fx-ring" />
-      <div className="upgrade-fx-ring is-delayed" />
+      {won && <div className="upgrade-fx-ring is-delayed" />}
       {!won && <div className="upgrade-fx-vignette" />}
-      <div className="upgrade-fx-label">{won ? 'УСПЕХ' : 'ПРОВАЛ'}</div>
+      {!won && (
+        <svg
+          className="upgrade-fx-cracks"
+          viewBox="0 0 1000 1000"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path d="M500 500 L472 438 L498 382 L452 322 L486 268 L452 204 L470 142 L445 66" />
+          <path d="M500 500 L536 438 L512 380 L558 320 L520 262 L550 198 L528 130 L556 44" />
+          <path d="M500 500 L410 528 L330 494 L252 520 L176 486 L96 508 L24 476" />
+          <path d="M500 500 L590 536 L668 506 L748 540 L826 510 L904 536 L978 504" />
+          <path d="M500 500 L430 590 L456 668 L414 742 L446 820 L406 900 L430 978" />
+          <path d="M500 500 L570 596 L542 676 L586 752 L550 832 L590 908 L564 982" />
+          <path d="M500 500 L416 414 L350 442 L280 402 L210 436 L142 396 L64 420" />
+          <path d="M500 500 L584 412 L652 444 L724 404 L794 438 L864 400 L942 424" />
+        </svg>
+      )}
+      <div className="upgrade-fx-label">{won ? 'УСПЕХ' : 'НЕУДАЧА'}</div>
       {particles.map((particle, index) => (
         <span
           key={index}
