@@ -218,6 +218,10 @@ export function playCaseResult(rarity = 'Common') {
     Contraband: 6,
   }
   const tier = cs2Tiers[rarity] ?? Math.max(0, order.indexOf(rarity))
+  if (isWinterTheme()) {
+    playWinterCaseResult(tier)
+    return
+  }
   const baseNotes = [392, 523.25, 659.25, 783.99, 987.77, 1174.66, 1396.91]
   const notes = baseNotes.slice(0, 3 + Math.min(4, tier))
   notes.forEach((freq, index) => {
@@ -232,13 +236,30 @@ export function playCaseResult(rarity = 'Common') {
   if (tier >= 4) {
     tone({ freq: notes[notes.length - 1] * 2, duration: 0.4, type: 'sine', gain: 0.035, delay: 0.34 })
   }
-  if (isWinterTheme()) {
-    notes.slice(0, 4).forEach((freq, index) => {
-      bell(freq * 2, { duration: 0.38, gain: 0.012, delay: index * 0.07 })
+}
+
+/** Зимний дроп из кейса: чем выше редкость, тем богаче перезвон. */
+function playWinterCaseResult(tier) {
+  const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98, 2093]
+  const count = Math.min(notes.length, 2 + Math.min(4, tier))
+  for (let index = 0; index < count; index += 1) {
+    bell(notes[index], {
+      duration: 0.34 + index * 0.015,
+      gain: 0.016 + Math.min(index, 3) * 0.002,
+      delay: index * 0.065,
     })
-    if (tier >= 4) {
-      winterSparkle(1567.98, 0.01)
-    }
+  }
+  if (tier >= 2) {
+    tone({ freq: 130.81, duration: 0.5, type: 'triangle', gain: 0.012 })
+  }
+  if (tier >= 4) {
+    bell(2637.02, { duration: 0.32, gain: 0.008, delay: 0.3 })
+    bell(3135.96, { duration: 0.28, gain: 0.006, delay: 0.38 })
+  }
+  if (tier >= 5) {
+    ;[2093, 2637, 3136, 3520].forEach((freq, index) => {
+      tone({ freq, duration: 0.12, type: 'sine', gain: 0.006, delay: 0.45 + index * 0.05 })
+    })
   }
 }
 
@@ -458,6 +479,12 @@ function synthUpgradeWin() {
 
 export function playGlyphSkip() {
   if (!enabled) return
+  if (isWinterTheme()) {
+    tone({ freq: 1600, slideTo: 420, duration: 0.22, type: 'sine', gain: 0.014 })
+    bell(1760, { duration: 0.2, gain: 0.01, delay: 0.04 })
+    tone({ freq: 320, slideTo: 120, duration: 0.18, type: 'triangle', gain: 0.012, delay: 0.08 })
+    return
+  }
   tone({ freq: 760, slideTo: 150, duration: 0.3, type: 'sawtooth', gain: 0.025 })
   tone({ freq: 320, slideTo: 90, duration: 0.24, type: 'triangle', gain: 0.03, delay: 0.05 })
   tone({ freq: 1180, duration: 0.08, type: 'square', gain: 0.012, delay: 0.22 })
@@ -470,8 +497,9 @@ export function playGlyphSkip() {
 export function playGlyphResult(tier = 'loss') {
   if (!enabled) return
   lastResultSoundAt = Date.now()
-  if (isWinterTheme() && tier !== 'loss') {
-    winterSparkle(tier === 'jackpot' ? 1567.98 : 1046.5, tier === 'jackpot' ? 0.014 : 0.01)
+  if (isWinterTheme()) {
+    playWinterGlyphResult(tier)
+    return
   }
   if (tier === 'jackpot') {
     const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98]
@@ -501,6 +529,31 @@ export function playGlyphResult(tier = 'loss') {
       delay: index * 0.09,
     })
   })
+}
+
+/** Зимний результат открытия глифов: отдельные звуки для jackpot/profit/loss. */
+function playWinterGlyphResult(tier) {
+  if (tier === 'jackpot') {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98, 2093]
+    notes.forEach((freq, index) => {
+      bell(freq, { duration: 0.5, gain: 0.022, delay: index * 0.07 })
+    })
+    tone({ freq: 261.63, duration: 0.7, type: 'triangle', gain: 0.02 })
+    ;[2637.02, 3135.96, 3520].forEach((freq, index) => {
+      bell(freq, { duration: 0.35, gain: 0.009, delay: 0.5 + index * 0.06 })
+    })
+    return
+  }
+  if (tier === 'profit') {
+    ;[659.25, 880, 1046.5].forEach((freq, index) => {
+      bell(freq, { duration: 0.32, gain: 0.018, delay: index * 0.08 })
+    })
+    return
+  }
+  ;[392, 311.13, 261.63].forEach((freq, index) => {
+    bell(freq, { duration: 0.3, gain: 0.013, delay: index * 0.08 })
+  })
+  tone({ freq: 1200, slideTo: 320, duration: 0.3, type: 'sine', gain: 0.006 })
 }
 
 export function playCoin() {
