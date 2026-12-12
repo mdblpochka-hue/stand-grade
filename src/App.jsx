@@ -5382,7 +5382,6 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
   const [inventoryPage, setInventoryPage] = useState(0)
   const [spin, setSpin] = useState(null)
   const needleRef = useRef(null)
-  const duration = fast ? ANIM_MS_FAST : ANIM_MS_NORMAL
 
   const INVENTORY_PAGE_SIZE = 20
   const inventoryPages = Math.max(1, Math.ceil(inventory.length / INVENTORY_PAGE_SIZE))
@@ -5503,12 +5502,13 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
     if (!spin) return undefined
     const needle = needleRef.current
     if (!needle) return undefined
+    const spinDuration = spin.duration || ANIM_MS_NORMAL
     needle.style.transition = 'none'
     needle.style.transform = 'rotate(180deg)'
     void needle.offsetWidth
-    const stopSound = startSpinSound(duration, 'upgrade')
+    const stopSound = startSpinSound(spinDuration, 'upgrade')
     const frame = requestAnimationFrame(() => {
-      needle.style.transition = `transform ${duration}ms ${REEL_EASING}`
+      needle.style.transition = `transform ${spinDuration}ms ${REEL_EASING}`
       needle.style.transform = `rotate(${spin.angle}deg)`
     })
     const timer = setTimeout(() => {
@@ -5526,13 +5526,13 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
         spin.data.message || (spin.data.won ? `Апгрейд успешен: ${spin.data.targetSkin.name}` : 'Апгрейд не удался'),
         spin.data.won ? 'success' : 'error',
       )
-    }, duration + 120)
+    }, spinDuration + 120)
     return () => {
       stopSound()
       cancelAnimationFrame(frame)
       clearTimeout(timer)
     }
-  }, [spin, duration, onUpdate, onToast, onUpgradeFx])
+  }, [spin, onUpdate, onToast, onUpgradeFx])
 
   function resetWheel() {
     setSpin(null)
@@ -5678,7 +5678,11 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
       })
       const serverChance = Math.max(0, Math.min(100, Number(data.chance) || 0))
       const won = Boolean(data.won)
-      setSpin({ angle: 360 * (fast ? 2 : 6) + pickNeedleAngle(won, serverChance), data })
+      setSpin({
+        angle: 360 * (fast ? 2 : 6) + pickNeedleAngle(won, serverChance),
+        duration: fast ? ANIM_MS_FAST : ANIM_MS_NORMAL,
+        data,
+      })
     } catch (requestError) {
       setError(requestError.message)
       setUpgrading(false)
