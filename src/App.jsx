@@ -1376,7 +1376,7 @@ function Header({
           </button>
         </nav>
 
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
           <div className="hidden items-center gap-1.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-2.5 py-2 2xl:flex">
             <span className="live-dot h-1.5 w-1.5 rounded-full bg-acid" />
             <span className="text-[8px] font-bold uppercase tracking-[0.12em] text-white/32">Онлайн</span>
@@ -1385,7 +1385,7 @@ function Header({
           <button
             type="button"
             onClick={onSettings}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.09] bg-white/[0.035] text-white/45 transition hover:border-acid/30 hover:text-acid lg:hidden"
+            className="hidden h-10 w-10 items-center justify-center rounded-xl border border-white/[0.09] bg-white/[0.035] text-white/45 transition hover:border-acid/30 hover:text-acid sm:flex lg:hidden"
             aria-label="Настройки"
             title="Настройки"
           >
@@ -1394,7 +1394,7 @@ function Header({
           <button
             type="button"
             onClick={onToggleSound}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.09] bg-white/[0.035] text-white/45 transition hover:border-acid/30 hover:text-acid"
+            className="hidden h-10 w-10 items-center justify-center rounded-xl border border-white/[0.09] bg-white/[0.035] text-white/45 transition hover:border-acid/30 hover:text-acid sm:flex"
             aria-label={soundOn ? 'Выключить звук' : 'Включить звук'}
             title={soundOn ? 'Звук включён' : 'Звук выключен'}
           >
@@ -1432,8 +1432,8 @@ function Header({
               </label>
             </>
           )}
-          <div className="flex h-10 items-center gap-2 rounded-xl border border-acid/15 bg-acid/[0.055] px-2.5 sm:px-3">
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-acid/12 text-acid ring-1 ring-acid/20">
+          <div className="flex h-10 items-center gap-2 rounded-xl border border-acid/15 bg-acid/[0.055] px-2 sm:px-3">
+            <span className="hidden h-5 w-5 items-center justify-center rounded-full bg-acid/12 text-acid ring-1 ring-acid/20 sm:flex">
               <Icon name="coin" size={12} strokeWidth={2.5} />
             </span>
             <div className="leading-none">
@@ -1442,7 +1442,7 @@ function Header({
               </div>
               <span
                 key={user.balance}
-                className="ticker-flash block text-[11px] font-extrabold tabular-nums text-white sm:text-[12px]"
+                className="ticker-flash block whitespace-nowrap text-[10px] font-extrabold tabular-nums text-white sm:text-[12px]"
               >
                 {formatGold(user.balance)}
               </span>
@@ -1452,7 +1452,7 @@ function Header({
           {Number(user.guaranteedUpgrades) > 0 && (
             <div
               title="Гарантированные апгрейды"
-              className="flex h-10 items-center gap-1.5 rounded-xl border border-[#c08bff]/30 bg-[#c08bff]/[0.1] px-2 text-[#e2c7ff] sm:px-2.5"
+              className="hidden h-10 items-center gap-1.5 rounded-xl border border-[#c08bff]/30 bg-[#c08bff]/[0.1] px-2 text-[#e2c7ff] sm:flex sm:px-2.5"
             >
               <Icon name="bolt" size={13} />
               <span className="text-[11px] font-extrabold tabular-nums">
@@ -1661,7 +1661,7 @@ function MobileDock({
 }) {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.07] bg-[#080d09]/95 backdrop-blur-xl xl:hidden">
-      <div className="safe-bottom no-scrollbar flex gap-0.5 overflow-x-auto px-1 pb-1 pt-1.5">
+      <div className="safe-bottom grid grid-cols-8 gap-0.5 px-0.5 pb-1 pt-1.5">
         {[
           { id: 'cases', label: 'Кейсы', icon: 'box' },
           { id: 'glyphs', label: 'Глифы', icon: 'cards' },
@@ -1681,12 +1681,12 @@ function MobileDock({
               else onNavigate(item.id)
             }}
             className={cx(
-              'relative flex min-w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[7.5px] font-extrabold uppercase tracking-[0.04em] transition active:bg-white/[0.04]',
+              'relative flex min-w-0 w-full flex-col items-center gap-0.5 rounded-lg px-0 py-1.5 text-[6px] font-extrabold uppercase tracking-[0.01em] transition active:bg-white/[0.04]',
               activeSection === item.id ? 'bg-acid/[0.08] text-acid' : 'text-white/36',
             )}
           >
             <span className="relative">
-              <Icon name={item.icon} size={17} />
+              <Icon name={item.icon} size={16} />
               {item.id === 'inventory' && inventoryCount > 0 && (
                 <span className="absolute -right-2.5 -top-2 min-w-4 rounded-full bg-acid px-1 text-center text-[7px] font-black leading-4 text-[#041007]">
                   {inventoryCount > 99 ? '99' : inventoryCount}
@@ -1698,7 +1698,7 @@ function MobileDock({
                 </span>
               )}
             </span>
-            {item.label}
+            <span className="w-full truncate text-center leading-none">{item.label}</span>
           </button>
         ))}
       </div>
