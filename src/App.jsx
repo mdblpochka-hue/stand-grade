@@ -10975,6 +10975,7 @@ export default function App() {
   const [upgradeFx, setUpgradeFx] = useState(null)
   const toastIdRef = useRef(0)
   const upgradeFxIdRef = useRef(0)
+  const upgradeFxTimerRef = useRef(null)
   const lastUnseenRef = useRef(0)
   const now = useNow()
   const displayGame = token ? siteMode : 'stand'
@@ -10999,6 +11000,13 @@ export default function App() {
     document.body.classList.toggle('winter-theme', WINTER_THEME)
     return () => document.body.classList.remove('winter-theme')
   }, [])
+
+  useEffect(
+    () => () => {
+      if (upgradeFxTimerRef.current) clearTimeout(upgradeFxTimerRef.current)
+    },
+    [],
+  )
 
   // Разблокируем Web Audio на первом же жесте пользователя.
   // Иначе первый звук после async-запроса может остаться в suspended-контексте.
@@ -11055,6 +11063,11 @@ export default function App() {
   const triggerUpgradeFx = useCallback((won) => {
     upgradeFxIdRef.current += 1
     setUpgradeFx({ id: upgradeFxIdRef.current, won: Boolean(won) })
+    if (upgradeFxTimerRef.current) clearTimeout(upgradeFxTimerRef.current)
+    upgradeFxTimerRef.current = setTimeout(() => {
+      setUpgradeFx(null)
+      upgradeFxTimerRef.current = null
+    }, 2200)
   }, [])
 
   useEffect(() => {
@@ -11334,6 +11347,9 @@ export default function App() {
 
   function switchGame(next) {
     if (!next || next === siteMode) return
+    if (upgradeFxTimerRef.current) clearTimeout(upgradeFxTimerRef.current)
+    upgradeFxTimerRef.current = null
+    setUpgradeFx(null)
     setActiveCase(null)
     setStoreOpen(false)
     setDonateOpen(false)
