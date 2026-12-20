@@ -4970,22 +4970,88 @@ function WinterEventBar({ event, user, onNavigate, onOpenEvent }) {
 
 function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNavigate }) {
   const [busyId, setBusyId] = useState('')
+  const [spinning, setSpinning] = useState(false)
+  const [wheelRotation, setWheelRotation] = useState(0)
+  const [lastPrize, setLastPrize] = useState(null)
+  const spinTimerRef = useRef(null)
+  const spinSoundRef = useRef(null)
   const rewards = event?.rewards || []
+  const roulettePrizes = Array.isArray(event?.roulette?.prizes) ? event.roulette.prizes : []
+  const spinCost = Math.max(1, Math.trunc(Number(event?.roulette?.spinCost) || 5))
   const snowflakes = Math.max(0, Math.trunc(Number(user?.winterEvent?.snowflakes) || 0))
   const claimedSet = new Set(Array.isArray(user?.winterEvent?.claimed) ? user.winterEvent.claimed : [])
   const maxThreshold = Math.max(1, rewards[rewards.length - 1]?.threshold || 100)
   const progress = Math.min(100, (snowflakes / maxThreshold) * 100)
   const nextReward = rewards.find((reward) => !claimedSet.has(reward.id))
+  const sectorAngle = roulettePrizes.length ? 360 / roulettePrizes.length : 45
+  const wheelGradient = roulettePrizes.length
+    ? `conic-gradient(${roulettePrizes
+        .map((prize, index) => {
+          const color = prize.color || '#ffcf4d'
+          return `${color} ${index * sectorAngle}deg ${(index + 1) * sectorAngle}deg`
+        })
+        .join(', ')})`
+    : 'conic-gradient(#1b2b4a 0deg 360deg)'
 
   useEscape(onClose, true)
 
+  useEffect(
+    () => () => {
+      if (spinTimerRef.current) clearTimeout(spinTimerRef.current)
+      if (spinSoundRef.current) spinSoundRef.current()
+    },
+    [],
+  )
+
   function rewardLabel(reward) {
     if (reward.type === 'gold') return formatPrice(reward.amount)
-    if (reward.type === 'guaranteed_upgrades') {
-      return `+${reward.upgrades} гарант-апгрейд`
-    }
     if (reward.type === 'case') return `Кейс «${reward.caseName || 'Зимний'}»`
     return reward.title
+  }
+
+  function roulettePrizeLabel(prize) {
+    if (!prize) return ''
+    if (prize.type === 'gold') return `+${formatPrice(prize.amount)}`
+    if (prize.type === 'snowflakes') return `+${prize.amount} ❄`
+    if (prize.type === 'case') return `Кейс «${prize.caseName || 'Зимний'}»`
+    return 'Приз'
+  }
+
+  async function spinRoulette() {
+    if (spinning || busyId || snowflakes < spinCost || !roulettePrizes.length) return
+    setSpinning(true)
+    setLastPrize(null)
+    try {
+      const data = await apiRequest('/api/winter-event/spin', {
+        method: 'POST',
+        token,
+        body: {},
+      })
+      onUpdate(data)
+      const index = Math.max(0, Math.trunc(Number(data.prizeIndex) || 0))
+      const center = index * sectorAngle + sectorAngle / 2
+      setWheelRotation((previous) => {
+        const current = ((previous % 360) + 360) % 360
+        const delta = ((360 - center - current) % 360 + 360) % 360
+        return previous + 360 * 6 + delta
+      })
+      spinSoundRef.current = startSpinSound(3800, 'case')
+      spinTimerRef.current = setTimeout(() => {
+        if (spinSoundRef.current) {
+          spinSoundRef.current()
+          spinSoundRef.current = null
+        }
+        spinTimerRef.current = null
+        setSpinning(false)
+        setLastPrize(data.prize)
+        onToast(data.message, 'success', 'Снежная рулетка')
+        playGlyphResult('profit')
+      }, 3950)
+    } catch (error) {
+      setSpinning(false)
+      onToast(error.message, 'error')
+      if (error.data?.user) onUpdate(error.data)
+    }
   }
 
   async function claimReward(reward) {
@@ -5047,7 +5113,8 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
 
         <p className="mt-3 text-[10px] leading-relaxed text-white/40">
           Открывай кейсы и получай снежинки — чем реже дроп, тем больше снежинок. Победы в апгрейдах
-          тоже приносят снежинки. Награды открываются по мере накопления.
+          и донат тоже приносят снежинки. Крути снежную рулетку бесконечно или забирай награды за
+          прогресс.
         </p>
 
         <div className="mt-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4">
@@ -5089,7 +5156,87 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
           </div>
         </div>
 
-        <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+        <div className="mt-4 rounded-2xl border border-[#ffcf4d]/20 bg-[#081224] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-[8px] font-black uppercase tracking-[0.18em] text-[#ffcf4d]/60">
+                Snow roulette
+              </div>
+              <div className="font-display text-[15px] font-black text-white">Снежная рулетка</div>
+            </div>
+            <span className="rounded-md border border-[#ffcf4d]/25 bg-[#ffcf4d]/10 px-2 py-1 text-[8px] font-black uppercase tracking-[0.08em] text-[#ffe6a3]">
+              {spinCost} ❄ за прокрутку
+            </span>
+          </div>
+
+          <div className="mt-3 flex flex-col items-center gap-4 sm:flex-row sm:items-center">
+            <div className="relative h-[196px] w-[196px] shrink-0 sm:h-[210px] sm:w-[210px]">
+              <div className="absolute left-1/2 -top-1 z-20 h-0 w-0 -translate-x-1/2 border-x-[7px] border-t-[12px] border-x-transparent border-t-[#ffcf4d] drop-shadow-[0_0_8px_rgba(255,207,77,.8)]" />
+              <div
+                className="absolute inset-0 overflow-hidden rounded-full border-4 border-[#1a2a4a] shadow-[0_0_32px_rgba(0,0,0,.45)]"
+                style={{
+                  background: wheelGradient,
+                  transform: `rotate(${wheelRotation}deg)`,
+                  transition: spinning
+                    ? 'transform 3.8s cubic-bezier(0.12, 0.65, 0.16, 1)'
+                    : 'none',
+                }}
+              >
+                {roulettePrizes.map((prize, index) => (
+                  <div
+                    key={prize.id}
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      transform: `rotate(${index * sectorAngle + sectorAngle / 2}deg)`,
+                    }}
+                  >
+                    <span className="absolute left-1/2 top-[14px] -translate-x-1/2 whitespace-nowrap text-[7px] font-black uppercase tracking-[-0.02em] text-[#07101f] sm:text-[8px]">
+                      {prize.short}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="absolute left-1/2 top-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-[#1a2a4a] bg-[#0b1428] text-[#ffcf4d] shadow-[inset_0_0_18px_rgba(0,0,0,.6)]">
+                <Icon name="snowflake" size={20} />
+              </div>
+            </div>
+
+            <div className="min-w-0 flex-1 text-center sm:text-left">
+              <p className="text-[9px] leading-relaxed text-white/40">
+                Крути бесконечно: выпадают валюта, снежинки и бесплатные кейсы. Донат тоже приносит
+                снежинки — пополняй баланс и крути ещё.
+              </p>
+              {lastPrize && (
+                <div className="mt-2 rounded-lg border border-acid/25 bg-acid/[0.08] px-3 py-2 text-[10px] font-black text-acid">
+                  Выпало: {roulettePrizeLabel(lastPrize)}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={spinRoulette}
+                disabled={spinning || busyId || snowflakes < spinCost}
+                className="mt-3 h-10 w-full rounded-xl bg-[#35ff87] px-4 text-[10px] font-black uppercase tracking-[0.08em] text-[#041007] shadow-[0_0_24px_rgba(53,255,135,.25)] transition hover:bg-[#67ffa7] disabled:cursor-not-allowed disabled:bg-white/[0.05] disabled:text-white/30 disabled:shadow-none sm:w-auto sm:min-w-[190px]"
+              >
+                {spinning
+                  ? 'Крутим...'
+                  : snowflakes < spinCost
+                    ? `Нужно ${spinCost} ❄`
+                    : `Крутить за ${spinCost} ❄`}
+              </button>
+              <div className="mt-2 text-[7px] font-semibold uppercase tracking-[0.08em] text-white/25">
+                Призы: 100–5 000, снежинки, бесплатный кейс
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-5 flex items-center justify-between gap-2">
+          <div className="text-[8px] font-black uppercase tracking-[0.18em] text-white/30">
+            Награды за снежинки
+          </div>
+        </div>
+
+        <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
           {rewards.map((reward) => {
             const isClaimed = claimedSet.has(reward.id)
             const available = snowflakes >= reward.threshold && !isClaimed
