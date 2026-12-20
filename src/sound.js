@@ -203,6 +203,79 @@ export function startSpinSound(duration, variant = 'case') {
   }
 }
 
+/**
+ * Прокрутка снежной рулетки: ледяные тики, которые ускоряются,
+ * а затем плавно замедляются к остановке. Отдельный звук, не как у кейсов.
+ */
+export function startSnowWheelSpin(duration = 3800) {
+  if (!enabled) return () => {}
+  const ctx = ensureContext()
+  if (!ctx) return () => {}
+  const startedAt = performance.now()
+  const timers = []
+  let stopped = false
+  let index = 0
+
+  tone({ freq: 280, slideTo: 760, duration: 0.32, type: 'sine', gain: 0.01 })
+  tone({ freq: 1900, slideTo: 2500, duration: 0.22, type: 'sine', gain: 0.008, delay: 0.04 })
+
+  const schedule = () => {
+    if (stopped) return
+    const elapsed = performance.now() - startedAt
+    const progress = Math.min(1, elapsed / Math.max(200, duration))
+    if (progress >= 1) return
+    const slow = Math.min(1, Math.max(0, (progress - 0.64) / 0.36))
+    const pitch = 1 - slow * 0.14 + (index % 3) * 0.025
+    tone({ freq: 1760 * pitch, duration: 0.045, type: 'sine', gain: 0.019 })
+    tone({ freq: 2640 * pitch, duration: 0.028, type: 'sine', gain: 0.007, delay: 0.004 })
+    if (index % 4 === 0) {
+      bell(1320 * pitch, { duration: 0.2, gain: 0.007 })
+    }
+    index += 1
+    const delay =
+      progress < 0.64
+        ? 46 + progress * 22
+        : 46 + Math.pow(slow, 2) * 280
+    timers.push(setTimeout(schedule, delay))
+  }
+
+  schedule()
+  return () => {
+    stopped = true
+    timers.forEach((timer) => clearTimeout(timer))
+  }
+}
+
+/** Результат снежной рулетки — свой набор звуков под тип приза. */
+export function playSnowWheelResult(prize = {}) {
+  if (!enabled) return
+  lastResultSoundAt = Date.now()
+  const type = prize?.type || 'gold'
+  const amount = Number(prize?.amount) || 0
+
+  if (type === 'case' || (type === 'gold' && amount >= 250)) {
+    ;[659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((freq, index) => {
+      bell(freq, { duration: 0.42, gain: 0.02, delay: index * 0.07 })
+    })
+    winterSparkle(1567.98, 0.008)
+    return
+  }
+  if (type === 'gold' && amount >= 100) {
+    ;[659.25, 880, 1046.5].forEach((freq, index) => {
+      bell(freq, { duration: 0.34, gain: 0.018, delay: index * 0.07 })
+    })
+    return
+  }
+  if (type === 'snowflakes') {
+    ;[1318.51, 1760, 2093].forEach((freq, index) => {
+      bell(freq, { duration: 0.26, gain: 0.014, delay: index * 0.06 })
+    })
+    return
+  }
+  bell(783.99, { duration: 0.28, gain: 0.016 })
+  bell(1046.5, { duration: 0.26, gain: 0.011, delay: 0.07 })
+}
+
 export function playCaseResult(rarity = 'Common') {
   if (!enabled) return
   lastResultSoundAt = Date.now()

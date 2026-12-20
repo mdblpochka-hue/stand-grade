@@ -18,9 +18,11 @@ import {
   playGlyphResult,
   playGlyphSkip,
   playItemSelect,
+  playSnowWheelResult,
   playUiClick,
   playUpgradeResult,
   setSoundEnabled,
+  startSnowWheelSpin,
   startSpinSound,
   unlockAudio,
 } from './sound'
@@ -5033,13 +5035,15 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
       })
       onUpdate(data)
       const index = Math.max(0, Math.trunc(Number(data.prizeIndex) || 0))
-      const center = index * sectorAngle + sectorAngle / 2
+      const landing =
+        index * sectorAngle + sectorAngle * (0.16 + Math.random() * 0.68)
+      const turns = 5 + Math.floor(Math.random() * 3)
       setWheelRotation((previous) => {
         const current = ((previous % 360) + 360) % 360
-        const delta = ((360 - center - current) % 360 + 360) % 360
-        return previous + 360 * 6 + delta
+        const delta = ((360 - landing - current) % 360 + 360) % 360
+        return previous + 360 * turns + delta
       })
-      spinSoundRef.current = startSpinSound(3800, 'case')
+      spinSoundRef.current = startSnowWheelSpin(3800)
       spinTimerRef.current = setTimeout(() => {
         if (spinSoundRef.current) {
           spinSoundRef.current()
@@ -5049,7 +5053,7 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
         setSpinning(false)
         setLastPrize(data.prize)
         onToast(data.message, 'success', 'Снежная рулетка')
-        playGlyphResult('profit')
+        playSnowWheelResult(data.prize)
       }, 3950)
     } catch (error) {
       setSpinning(false)
