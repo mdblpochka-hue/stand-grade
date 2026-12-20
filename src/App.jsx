@@ -4978,10 +4978,14 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
   const rewards = event?.rewards || []
   const roulettePrizes = Array.isArray(event?.roulette?.prizes) ? event.roulette.prizes : []
   const spinCost = Math.max(1, Math.trunc(Number(event?.roulette?.spinCost) || 5))
-  const snowflakes = Math.max(0, Math.trunc(Number(user?.winterEvent?.snowflakes) || 0))
+  const snowBalance = Math.max(0, Math.trunc(Number(user?.winterEvent?.snowflakes) || 0))
+  const snowTotal = Math.max(
+    snowBalance,
+    Math.trunc(Number(user?.winterEvent?.totalEarned) || 0),
+  )
   const claimedSet = new Set(Array.isArray(user?.winterEvent?.claimed) ? user.winterEvent.claimed : [])
   const maxThreshold = Math.max(1, rewards[rewards.length - 1]?.threshold || 100)
-  const progress = Math.min(100, (snowflakes / maxThreshold) * 100)
+  const progress = Math.min(100, (snowTotal / maxThreshold) * 100)
   const nextReward = rewards.find((reward) => !claimedSet.has(reward.id))
   const sectorAngle = roulettePrizes.length ? 360 / roulettePrizes.length : 45
   const wheelGradient = roulettePrizes.length
@@ -5018,7 +5022,7 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
   }
 
   async function spinRoulette() {
-    if (spinning || busyId || snowflakes < spinCost || !roulettePrizes.length) return
+    if (spinning || busyId || snowBalance < spinCost || !roulettePrizes.length) return
     setSpinning(true)
     setLastPrize(null)
     try {
@@ -5055,7 +5059,7 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
   }
 
   async function claimReward(reward) {
-    if (busyId || claimedSet.has(reward.id) || snowflakes < reward.threshold) return
+    if (busyId || claimedSet.has(reward.id) || snowTotal < reward.threshold) return
     setBusyId(reward.id)
     try {
       const data = await apiRequest('/api/winter-event/claim', {
@@ -5121,14 +5125,16 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
               <div className="text-[8px] font-black uppercase tracking-[0.16em] text-white/30">
-                Собрано снежинок
+                Снежинок в наличии
               </div>
               <div className="mt-1 flex items-center gap-2 font-display text-[34px] font-black leading-none tracking-[-0.04em] text-white">
-                {snowflakes}
+                {snowBalance}
                 <span className="text-[#ffcf4d]">❄</span>
               </div>
             </div>
             <div className="text-right text-[8px] font-semibold leading-relaxed text-white/30">
+              Собрано всего: {snowTotal} ❄
+              <br />
               {nextReward
                 ? `Следующая награда на ${nextReward.threshold} ❄`
                 : 'Все награды ивента открыты'}
@@ -5214,17 +5220,17 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
               <button
                 type="button"
                 onClick={spinRoulette}
-                disabled={spinning || busyId || snowflakes < spinCost}
+                disabled={spinning || busyId || snowBalance < spinCost}
                 className="mt-3 h-10 w-full rounded-xl bg-[#35ff87] px-4 text-[10px] font-black uppercase tracking-[0.08em] text-[#041007] shadow-[0_0_24px_rgba(53,255,135,.25)] transition hover:bg-[#67ffa7] disabled:cursor-not-allowed disabled:bg-white/[0.05] disabled:text-white/30 disabled:shadow-none sm:w-auto sm:min-w-[190px]"
               >
                 {spinning
                   ? 'Крутим...'
-                  : snowflakes < spinCost
+                  : snowBalance < spinCost
                     ? `Нужно ${spinCost} ❄`
                     : `Крутить за ${spinCost} ❄`}
               </button>
               <div className="mt-2 text-[7px] font-semibold uppercase tracking-[0.08em] text-white/25">
-                Призы: 100–5 000, снежинки, бесплатный кейс
+                Призы: 5–1 000, снежинки, бесплатный кейс
               </div>
             </div>
           </div>
@@ -5239,8 +5245,8 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
         <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
           {rewards.map((reward) => {
             const isClaimed = claimedSet.has(reward.id)
-            const available = snowflakes >= reward.threshold && !isClaimed
-            const need = Math.max(0, reward.threshold - snowflakes)
+            const available = snowTotal >= reward.threshold && !isClaimed
+            const need = Math.max(0, reward.threshold - snowTotal)
             return (
               <div
                 key={reward.id}

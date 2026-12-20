@@ -2235,39 +2235,63 @@ function winterEventInfo(now = new Date()) {
       },
     ],
     roulette: {
-      spinCost: 5,
+      spinCost: 10,
       prizes: [
         {
-          id: 'rw-100',
+          id: 'rw-5',
           type: 'gold',
-          amount: 100,
-          short: '100',
+          amount: 5,
+          short: '5',
           color: '#7bdcff',
-          weight: 300,
+          weight: 260,
         },
         {
-          id: 'rw-250',
+          id: 'rw-10',
           type: 'gold',
-          amount: 250,
-          short: '250',
+          amount: 10,
+          short: '10',
           color: '#35ff87',
           weight: 220,
+        },
+        {
+          id: 'rw-25',
+          type: 'gold',
+          amount: 25,
+          short: '25',
+          color: '#bfe9ff',
+          weight: 180,
+        },
+        {
+          id: 'rw-50',
+          type: 'gold',
+          amount: 50,
+          short: '50',
+          color: '#ffe29a',
+          weight: 130,
         },
         {
           id: 'rw-snow-5',
           type: 'snowflakes',
           amount: 5,
           short: '5 ❄',
-          color: '#bfe9ff',
-          weight: 120,
+          color: '#9fdcff',
+          weight: 90,
         },
         {
-          id: 'rw-500',
+          id: 'rw-100',
           type: 'gold',
-          amount: 500,
-          short: '500',
-          color: '#ffe29a',
-          weight: 130,
+          amount: 100,
+          short: '100',
+          color: '#ffcf4d',
+          weight: 75,
+        },
+        {
+          id: 'rw-250',
+          type: 'gold',
+          amount: 250,
+          short: '250',
+          color: '#c08bff',
+          weight: 38,
         },
         {
           id: 'rw-case',
@@ -2275,32 +2299,16 @@ function winterEventInfo(now = new Date()) {
           caseId: winterCase?.id || '',
           caseName: winterCase?.name || 'Зимний кейс',
           short: 'Кейс',
-          color: '#c08bff',
-          weight: 40,
+          color: '#ffb86b',
+          weight: 6,
         },
         {
           id: 'rw-1000',
           type: 'gold',
           amount: 1000,
           short: '1000',
-          color: '#ffcf4d',
-          weight: 55,
-        },
-        {
-          id: 'rw-snow-10',
-          type: 'snowflakes',
-          amount: 10,
-          short: '10 ❄',
-          color: '#9fdcff',
-          weight: 30,
-        },
-        {
-          id: 'rw-5000',
-          type: 'gold',
-          amount: 5000,
-          short: '5000',
           color: '#ff5d7a',
-          weight: 5,
+          weight: 1,
         },
       ],
     },
@@ -2337,11 +2345,15 @@ function ensureWinterEvent(user) {
     Array.isArray(user.winterEvent) ||
     user.winterEvent.season !== season
   ) {
-    user.winterEvent = { season, snowflakes: 0, claimed: [] }
+    user.winterEvent = { season, snowflakes: 0, totalEarned: 0, claimed: [] }
   }
   user.winterEvent.snowflakes = Math.max(
     0,
     Math.trunc(Number(user.winterEvent.snowflakes) || 0),
+  )
+  user.winterEvent.totalEarned = Math.max(
+    user.winterEvent.snowflakes,
+    Math.trunc(Number(user.winterEvent.totalEarned) || 0),
   )
   user.winterEvent.claimed = Array.isArray(user.winterEvent.claimed)
     ? [...new Set(user.winterEvent.claimed.map(String))]
@@ -2353,7 +2365,9 @@ function awardWinterSnowflakes(user, amount) {
   if (!winterEventInfo().active) return 0
   const gain = Math.max(0, Math.trunc(Number(amount) || 0))
   if (!gain) return 0
-  ensureWinterEvent(user).snowflakes += gain
+  const progress = ensureWinterEvent(user)
+  progress.snowflakes += gain
+  progress.totalEarned += gain
   return gain
 }
 
@@ -2829,6 +2843,7 @@ function publicUser(user) {
       return {
         season: progress.season,
         snowflakes: progress.snowflakes,
+        totalEarned: progress.totalEarned,
         claimed: [...progress.claimed],
       }
     })(),
@@ -4466,7 +4481,7 @@ app.post('/api/winter-event/spin', auth, (req, res) => {
   if (!event.active) {
     return sendError(res, 400, 'EVENT_INACTIVE', 'Зимний ивент уже завершён')
   }
-  const spinCost = Math.max(1, Math.trunc(Number(event.roulette?.spinCost) || 5))
+  const spinCost = Math.max(1, Math.trunc(Number(event.roulette?.spinCost) || 10))
   const prizes = Array.isArray(event.roulette?.prizes) ? event.roulette.prizes : []
   if (!prizes.length) {
     return sendError(res, 500, 'NO_PRIZES', 'Призы рулетки не настроены')
@@ -4507,6 +4522,7 @@ app.post('/api/winter-event/spin', auth, (req, res) => {
   } else if (prize.type === 'snowflakes') {
     const amount = Math.max(1, Math.trunc(Number(prize.amount) || 1))
     progress.snowflakes += amount
+    progress.totalEarned += amount
     message = `Рулетка: +${amount} ❄`
   } else if (prize.type === 'case') {
     const config = CASE_BY_ID.get(prize.caseId)
@@ -4550,12 +4566,13 @@ app.post('/api/winter-event/claim', auth, (req, res) => {
   if (progress.claimed.includes(reward.id)) {
     return sendError(res, 409, 'ALREADY_CLAIMED', 'Эта награда уже получена')
   }
-  if (progress.snowflakes < reward.threshold) {
+  const totalEarned = Math.max(0, Math.trunc(Number(progress.totalEarned) || 0))
+  if (totalEarned < reward.threshold) {
     return sendError(
       res,
       400,
       'NOT_ENOUGH_SNOWFLAKES',
-      `Нужно ещё ${reward.threshold - progress.snowflakes} ❄`,
+      `Нужно ещё ${reward.threshold - totalEarned} ❄`,
     )
   }
 
@@ -4932,7 +4949,7 @@ app.post('/api/deposit', auth, (req, res) => {
   if (bonus > 0) user.balance = roundGold(user.balance + bonus)
   if (promoPercent > 0) user.depositBoost = null
   const snowflakesEarned = event.active
-    ? awardWinterSnowflakes(user, Math.max(1, Math.floor(amount / 20)))
+    ? awardWinterSnowflakes(user, Math.max(1, Math.floor(amount / 50)))
     : 0
   saveState()
 
