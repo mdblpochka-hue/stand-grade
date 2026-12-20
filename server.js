@@ -2192,14 +2192,107 @@ function winterEventInfo(now = new Date()) {
   const active = month === 10 || month === 11 || (month === 0 && date <= 15)
   const endYear = month === 0 ? now.getFullYear() : now.getFullYear() + 1
   const endsAt = new Date(`${endYear}-01-15T23:59:59+03:00`).toISOString()
+  const winterCase =
+    activeGame === 'stand'
+      ? CASE_BY_ID.get('frost') || CASES.find((item) => item.price > 0)
+      : (() => {
+          const paid = CASES.filter((item) => item.price > 0)
+          return paid[Math.min(4, paid.length - 1)] || CASES[0]
+        })()
   return {
     id: 'winter-event',
-    name: 'Зимний ивент',
+    name: 'Снежный ивент',
     active,
     depositBonusPercent: active ? 10 : 0,
     endsAt,
-    description: 'Снежная коллекция, +10% к пополнению и зимние промокоды.',
+    season: endYear,
+    description: 'Снежная коллекция, +10% к пополнению, снежинки за кейсы и зимние награды.',
+    rewards: [
+      {
+        id: 'snow-gold-small',
+        threshold: 10,
+        type: 'gold',
+        amount: 500,
+        title: 'Снежный бонус',
+        description: 'Пополнение баланса',
+      },
+      {
+        id: 'snow-guaranteed',
+        threshold: 25,
+        type: 'guaranteed_upgrades',
+        upgrades: 1,
+        title: 'Гарант-апгрейд',
+        description: '+1 гарантированный апгрейд',
+      },
+      {
+        id: 'snow-case',
+        threshold: 50,
+        type: 'case',
+        caseId: winterCase?.id || '',
+        caseName: winterCase?.name || 'Зимний кейс',
+        title: winterCase?.name ? `Кейс «${winterCase.name}»` : 'Бесплатный кейс',
+        description: 'Бесплатное открытие кейса',
+      },
+      {
+        id: 'snow-gold-big',
+        threshold: 100,
+        type: 'gold',
+        amount: 5000,
+        title: 'Большой снежный бонус',
+        description: 'Крупное пополнение баланса',
+      },
+    ],
   }
+}
+
+const WINTER_SNOWFLAKE_RATES = {
+  Common: 1,
+  Uncommon: 1,
+  Rare: 2,
+  Epic: 4,
+  Legendary: 7,
+  Arcane: 10,
+  Nameless: 10,
+  'Consumer Grade': 1,
+  'Industrial Grade': 1,
+  'Mil-Spec Grade': 2,
+  Restricted: 3,
+  Classified: 4,
+  Covert: 7,
+  Extraordinary: 10,
+  Contraband: 10,
+}
+
+function winterSnowflakesForRarity(rarity) {
+  return WINTER_SNOWFLAKE_RATES[rarity] || 1
+}
+
+function ensureWinterEvent(user) {
+  const { season } = winterEventInfo()
+  if (
+    !user.winterEvent ||
+    typeof user.winterEvent !== 'object' ||
+    Array.isArray(user.winterEvent) ||
+    user.winterEvent.season !== season
+  ) {
+    user.winterEvent = { season, snowflakes: 0, claimed: [] }
+  }
+  user.winterEvent.snowflakes = Math.max(
+    0,
+    Math.trunc(Number(user.winterEvent.snowflakes) || 0),
+  )
+  user.winterEvent.claimed = Array.isArray(user.winterEvent.claimed)
+    ? [...new Set(user.winterEvent.claimed.map(String))]
+    : []
+  return user.winterEvent
+}
+
+function awardWinterSnowflakes(user, amount) {
+  if (!winterEventInfo().active) return 0
+  const gain = Math.max(0, Math.trunc(Number(amount) || 0))
+  if (!gain) return 0
+  ensureWinterEvent(user).snowflakes += gain
+  return gain
 }
 
 function publicPromos(user) {
@@ -2669,6 +2762,14 @@ function publicUser(user) {
       Math.trunc(Number(user.guaranteedUpgrades) || 0),
     ),
     freeCaseCredits: { ...(user.freeCaseCredits || {}) },
+    winterEvent: (() => {
+      const progress = ensureWinterEvent(user)
+      return {
+        season: progress.season,
+        snowflakes: progress.snowflakes,
+        claimed: [...progress.claimed],
+      }
+    })(),
     glyphDrop: publicGlyphDrop(user),
     createdAt: user.createdAt,
     serverTime: new Date().toISOString(),
@@ -3385,10 +3486,18 @@ app.post('/api/open-case', auth, (req, res) => {
   } else if (isFree) {
     user.lastFreeCaseAt = new Date().toISOString()
   }
+  const snowflakesEarned = awardWinterSnowflakes(
+    user,
+    openings.reduce(
+      (sum, opening) => sum + winterSnowflakesForRarity(opening.winner.rarity),
+      0,
+    ),
+  )
   saveState()
 
   const totalValue = roundGold(openings.reduce((sum, opening) => sum + opening.winner.price, 0))
   const bonusNote = bonusTotal > 0 ? ` · бонус +${formatGold(bonusTotal)}` : ''
+  const snowflakeNote = snowflakesEarned > 0 ? ` · +${snowflakesEarned} ❄` : ''
 
   res.json({
     ok: true,
@@ -3402,13 +3511,14 @@ app.post('/api/open-case', auth, (req, res) => {
     bonusTotal,
     promoFree,
     freeCaseOpens: promoFree ? Math.max(0, freeOpens - 1) : freeOpens,
+    snowflakesEarned,
     user: publicUser(user),
     daily: buildDaily(),
     feedEntry: liveFeed[0],
     message:
       count > 1
-        ? `Открыто ${count} кейсов на ${formatGold(totalValue)}${bonusNote}`
-        : `Выпал ${openings[0].winner.name}${bonusNote}`,
+        ? `Открыто ${count} кейсов на ${formatGold(totalValue)}${bonusNote}${snowflakeNote}`
+        : `Выпал ${openings[0].winner.name}${bonusNote}${snowflakeNote}`,
   })
 })
 
@@ -3717,6 +3827,7 @@ app.post('/api/glyph/upgrade', auth, (req, res) => {
   // чтобы клиент сразу вернулся к выбору количества для новой печати.
   if (!session.drops.some((drop) => !drop.failed)) user.glyphDrop = null
 
+  const snowflakesEarned = awardWinterSnowflakes(user, wins * 2)
   saveState()
 
   const remaining = session.drops.filter((drop) => !drop.failed).length
@@ -3727,6 +3838,7 @@ app.post('/api/glyph/upgrade', auth, (req, res) => {
     results,
     wins,
     losses,
+    snowflakesEarned,
     attemptsBurned,
     guaranteedUsed,
     guaranteedLeft,
@@ -3815,6 +3927,7 @@ app.post('/api/upgrade-many', auth, (req, res) => {
     }
   }
   user.guaranteedUpgrades = Math.max(0, guaranteedLeft)
+  const snowflakesEarned = awardWinterSnowflakes(user, wins * 2)
 
   saveState()
 
@@ -3824,6 +3937,7 @@ app.post('/api/upgrade-many', auth, (req, res) => {
     results,
     wins,
     losses,
+    snowflakesEarned,
     guaranteedLeft,
     user: publicUser(user),
     daily: buildDaily(),
@@ -4285,6 +4399,70 @@ app.post('/api/promos/activate', auth, (req, res) => {
   })
 })
 
+app.post('/api/winter-event/claim', auth, (req, res) => {
+  const event = winterEventInfo()
+  if (!event.active) {
+    return sendError(res, 400, 'EVENT_INACTIVE', 'Зимний ивент уже завершён')
+  }
+  const rewardId = String(req.body?.rewardId || '')
+  const reward = event.rewards.find((item) => item.id === rewardId)
+  if (!reward) {
+    return sendError(res, 404, 'REWARD_NOT_FOUND', 'Награда ивента не найдена')
+  }
+  const user = req.user
+  const progress = ensureWinterEvent(user)
+  if (progress.claimed.includes(reward.id)) {
+    return sendError(res, 409, 'ALREADY_CLAIMED', 'Эта награда уже получена')
+  }
+  if (progress.snowflakes < reward.threshold) {
+    return sendError(
+      res,
+      400,
+      'NOT_ENOUGH_SNOWFLAKES',
+      `Нужно ещё ${reward.threshold - progress.snowflakes} ❄`,
+    )
+  }
+
+  let message = ''
+  if (reward.type === 'gold') {
+    const amount = roundGold(Math.max(0, Number(reward.amount) || 0))
+    user.balance = roundGold(user.balance + amount)
+    message = `Награда ивента: +${formatGold(amount)}`
+  } else if (reward.type === 'guaranteed_upgrades') {
+    const upgrades = Math.max(1, Math.trunc(Number(reward.upgrades) || 1))
+    user.guaranteedUpgrades = Math.min(
+      GUARANTEED_UPGRADE_CAP,
+      Math.max(0, Math.trunc(Number(user.guaranteedUpgrades) || 0)) + upgrades,
+    )
+    message = `Награда ивента: +${upgrades} гарантированный апгрейд`
+  } else if (reward.type === 'case') {
+    const config = CASE_BY_ID.get(reward.caseId)
+    if (!config) {
+      return sendError(res, 409, 'CASE_NOT_FOUND', 'Кейс для награды больше недоступен')
+    }
+    if (!user.freeCaseCredits || typeof user.freeCaseCredits !== 'object') {
+      user.freeCaseCredits = {}
+    }
+    user.freeCaseCredits[config.id] = Math.max(
+      0,
+      Math.trunc(Number(user.freeCaseCredits[config.id]) || 0),
+    ) + 1
+    message = `Награда ивента: бесплатный кейс «${config.name}»`
+  }
+
+  progress.claimed.push(reward.id)
+  saveState()
+  res.json({
+    ok: true,
+    message,
+    reward,
+    user: publicUser(user),
+    daily: buildDaily(),
+    event: winterEventInfo(),
+    promos: publicPromos(user),
+  })
+})
+
 app.post('/api/upgrade', auth, (req, res) => {
   const targetSkinId = String(req.body?.targetSkinId || '')
   const user = req.user
@@ -4400,6 +4578,7 @@ app.post('/api/upgrade', auth, (req, res) => {
       ? roundGold(targetSkin.price - baseTotal - boost)
       : -roundGold(baseTotal + boost - compensation),
   })
+  const snowflakesEarned = won ? awardWinterSnowflakes(user, 3) : 0
   saveState()
 
   res.json({
@@ -4410,6 +4589,7 @@ app.post('/api/upgrade', auth, (req, res) => {
     guaranteed,
     guaranteedLeft: Math.max(0, Math.trunc(Number(user.guaranteedUpgrades) || 0)),
     compensation,
+    snowflakesEarned,
     roll,
     baseSkin: baseSkins[0],
     baseSkins,

@@ -4925,9 +4925,10 @@ function UpgradeFx({ won }) {
   )
 }
 
-function WinterEventBar({ event, onNavigate }) {
+function WinterEventBar({ event, user, onNavigate, onOpenEvent }) {
   if (!event?.active) return null
   const endsAt = new Date(event.endsAt)
+  const snowflakes = Math.max(0, Math.trunc(Number(user?.winterEvent?.snowflakes) || 0))
   return (
     <div className="winter-bar relative z-30 border-b border-[#9fdcff]/20">
       <div className="mx-auto flex max-w-[1540px] flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-6 xl:px-8">
@@ -4939,13 +4940,21 @@ function WinterEventBar({ event, onNavigate }) {
             {event.name}
           </span>
           <span className="hidden truncate text-[9px] font-semibold text-[#bfe9ff]/65 sm:inline">
-            +{event.depositBonusPercent}% к пополнению · снежная коллекция в кейсах
+            +{event.depositBonusPercent}% к пополнению · снежинки за кейсы
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-[8px] font-bold uppercase tracking-[0.1em] text-[#bfe9ff]/55">
             до {endsAt.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}
           </span>
+          <button
+            type="button"
+            onClick={() => onOpenEvent?.()}
+            className="flex items-center gap-1 rounded-lg border border-[#ffcf4d]/35 bg-[#ffcf4d]/12 px-2.5 py-1 text-[8px] font-black uppercase tracking-[0.1em] text-[#ffe6a3] transition hover:bg-[#ffcf4d]/20"
+          >
+            <Icon name="snowflake" size={10} />
+            Снежинки: {snowflakes}
+          </button>
           <button
             type="button"
             onClick={() => onNavigate('promos')}
@@ -4956,6 +4965,204 @@ function WinterEventBar({ event, onNavigate }) {
         </div>
       </div>
     </div>
+  )
+}
+
+function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNavigate }) {
+  const [busyId, setBusyId] = useState('')
+  const rewards = event?.rewards || []
+  const snowflakes = Math.max(0, Math.trunc(Number(user?.winterEvent?.snowflakes) || 0))
+  const claimedSet = new Set(Array.isArray(user?.winterEvent?.claimed) ? user.winterEvent.claimed : [])
+  const maxThreshold = Math.max(1, rewards[rewards.length - 1]?.threshold || 100)
+  const progress = Math.min(100, (snowflakes / maxThreshold) * 100)
+  const nextReward = rewards.find((reward) => !claimedSet.has(reward.id))
+
+  useEscape(onClose, true)
+
+  function rewardLabel(reward) {
+    if (reward.type === 'gold') return formatPrice(reward.amount)
+    if (reward.type === 'guaranteed_upgrades') {
+      return `+${reward.upgrades} гарант-апгрейд`
+    }
+    if (reward.type === 'case') return `Кейс «${reward.caseName || 'Зимний'}»`
+    return reward.title
+  }
+
+  async function claimReward(reward) {
+    if (busyId || claimedSet.has(reward.id) || snowflakes < reward.threshold) return
+    setBusyId(reward.id)
+    try {
+      const data = await apiRequest('/api/winter-event/claim', {
+        method: 'POST',
+        token,
+        body: { rewardId: reward.id },
+      })
+      onUpdate(data)
+      onToast(data.message, 'success', 'Награда ивента')
+      playGlyphResult('profit')
+    } catch (error) {
+      onToast(error.message, 'error')
+      if (error.data?.user) onUpdate(error.data)
+    } finally {
+      setBusyId('')
+    }
+  }
+
+  if (!event?.active) return null
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-[#030604]/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Снежный ивент"
+      onMouseDown={(event_) => {
+        if (event_.target === event_.currentTarget) onClose()
+      }}
+    >
+      <div className="relative max-h-[92vh] w-full max-w-[680px] overflow-y-auto rounded-t-[26px] border border-[#ffcf4d]/20 bg-[#0b1428] p-4 shadow-panel sm:rounded-[26px] sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#bfe9ff]/25 bg-[#bfe9ff]/10 text-[#d8f4ff]">
+              <Icon name="snowflake" size={20} />
+            </span>
+            <div>
+              <div className="text-[8px] font-black uppercase tracking-[0.2em] text-[#bfe9ff]/55">
+                Winter event
+              </div>
+              <h2 className="font-display text-[20px] font-black leading-tight tracking-[-0.03em] text-white sm:text-[24px]">
+                Снежный ивент
+              </h2>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Закрыть"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-white/45 transition hover:bg-white/[0.07] hover:text-white"
+          >
+            <Icon name="x" size={16} />
+          </button>
+        </div>
+
+        <p className="mt-3 text-[10px] leading-relaxed text-white/40">
+          Открывай кейсы и получай снежинки — чем реже дроп, тем больше снежинок. Победы в апгрейдах
+          тоже приносят снежинки. Награды открываются по мере накопления.
+        </p>
+
+        <div className="mt-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <div className="text-[8px] font-black uppercase tracking-[0.16em] text-white/30">
+                Собрано снежинок
+              </div>
+              <div className="mt-1 flex items-center gap-2 font-display text-[34px] font-black leading-none tracking-[-0.04em] text-white">
+                {snowflakes}
+                <span className="text-[#ffcf4d]">❄</span>
+              </div>
+            </div>
+            <div className="text-right text-[8px] font-semibold leading-relaxed text-white/30">
+              {nextReward
+                ? `Следующая награда на ${nextReward.threshold} ❄`
+                : 'Все награды ивента открыты'}
+              <br />
+              до {new Date(event.endsAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}
+            </div>
+          </div>
+          <div className="relative mt-4 h-2 rounded-full bg-white/[0.06]">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#7bdcff] via-[#ffcf4d] to-[#35ff87] transition-[width] duration-500"
+              style={{ width: `${progress}%` }}
+            />
+            {rewards.map((reward) => (
+              <span
+                key={reward.id}
+                className="absolute top-1/2 h-3 w-px -translate-y-1/2 bg-white/30"
+                style={{ left: `${Math.min(100, (reward.threshold / maxThreshold) * 100)}%` }}
+              />
+            ))}
+          </div>
+          <div className="mt-2 flex justify-between text-[7px] font-bold tabular-nums text-white/25">
+            {rewards.map((reward) => (
+              <span key={reward.id}>{reward.threshold} ❄</span>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+          {rewards.map((reward) => {
+            const isClaimed = claimedSet.has(reward.id)
+            const available = snowflakes >= reward.threshold && !isClaimed
+            const need = Math.max(0, reward.threshold - snowflakes)
+            return (
+              <div
+                key={reward.id}
+                className={cx(
+                  'relative overflow-hidden rounded-2xl border p-3.5',
+                  isClaimed
+                    ? 'border-acid/25 bg-acid/[0.06]'
+                    : available
+                      ? 'border-[#ffcf4d]/35 bg-[#ffcf4d]/[0.06]'
+                      : 'border-white/[0.08] bg-white/[0.02]',
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-md border border-[#ffcf4d]/25 bg-[#ffcf4d]/10 px-1.5 py-0.5 text-[8px] font-black tabular-nums text-[#ffe6a3]">
+                    {reward.threshold} ❄
+                  </span>
+                  {isClaimed && (
+                    <span className="rounded-md border border-acid/25 bg-acid/[0.1] px-1.5 py-0.5 text-[7px] font-black uppercase tracking-[0.08em] text-acid">
+                      получено
+                    </span>
+                  )}
+                </div>
+                <div className="mt-2 text-[11px] font-extrabold leading-tight text-white">
+                  {rewardLabel(reward)}
+                </div>
+                <div className="mt-0.5 text-[8px] text-white/35">{reward.description}</div>
+                {!isClaimed && (
+                  <button
+                    type="button"
+                    disabled={!available || busyId === reward.id}
+                    onClick={() => claimReward(reward)}
+                    className={cx(
+                      'mt-3 h-8 w-full rounded-lg text-[8px] font-black uppercase tracking-[0.08em] transition disabled:cursor-not-allowed',
+                      available
+                        ? 'bg-[#35ff87] text-[#041007] hover:bg-[#67ffa7]'
+                        : 'border border-white/[0.07] bg-white/[0.03] text-white/30',
+                    )}
+                  >
+                    {busyId === reward.id
+                      ? 'Получаем...'
+                      : available
+                        ? 'Забрать награду'
+                        : `Ещё ${need} ❄`}
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              onClose()
+              onNavigate?.('cases')
+            }}
+            className="flex h-9 items-center gap-2 rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 text-[8px] font-black uppercase tracking-[0.08em] text-white/55 transition hover:border-acid/30 hover:text-white"
+          >
+            <Icon name="box" size={12} />
+            К кейсам за снежинками
+          </button>
+          <span className="text-[8px] font-semibold text-white/25">
+            Снежинки и награды сохраняются за аккаунтом
+          </span>
+        </div>
+      </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -6495,6 +6702,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                           : `${result.baseSkin?.name || 'Предмет'} сгорел`}{' '}
                       · шанс {result.chance.toFixed(2)}%
                       {result.boost > 0 ? ` · доплата ${formatPrice(result.boost)}` : ''}
+                      {result.snowflakesEarned > 0 ? ` · ❄ +${result.snowflakesEarned}` : ''}
                     </div>
                   </div>
                   <span
@@ -7721,6 +7929,7 @@ function CaseModal({
   const [results, setResults] = useState(null)
   const [showResult, setShowResult] = useState(false)
   const [lastOpenFree, setLastOpenFree] = useState(false)
+  const [snowEarned, setSnowEarned] = useState(0)
   const [reveal, setReveal] = useState(null)
   const [soldIds, setSoldIds] = useState([])
   const [selectedIds, setSelectedIds] = useState([])
@@ -7924,6 +8133,7 @@ function CaseModal({
     resetUpgrade()
     setReveal(null)
     setLastOpenFree(false)
+    setSnowEarned(0)
     setError('')
     setReels([makePreviewReel(caseData)])
   }
@@ -7950,6 +8160,7 @@ function CaseModal({
         ? data.openings
         : [{ winner: data.winner, reel: data.reel }]
       setLastOpenFree(Boolean(data.promoFree))
+      setSnowEarned(Math.max(0, Math.trunc(Number(data.snowflakesEarned) || 0)))
       onUpdate(data)
       const winners = openings.map((opening) => opening.winner)
       const nextReels = openings.map((opening) => {
@@ -7983,6 +8194,7 @@ function CaseModal({
     resetUpgrade()
     setReveal(null)
     setLastOpenFree(false)
+    setSnowEarned(0)
     setError('')
     setReels([makePreviewReel(caseData)])
     trackRefs.current.forEach((track) => {
@@ -8548,6 +8760,11 @@ function CaseModal({
                       {lastOpenFree && (
                         <span className="rounded-md border border-acid/25 bg-acid/[0.08] px-2 py-1 text-[8px] font-black uppercase tracking-[0.06em] text-acid">
                           Бесплатное открытие
+                        </span>
+                      )}
+                      {snowEarned > 0 && (
+                        <span className="rounded-md border border-[#bfe9ff]/25 bg-[#bfe9ff]/[0.08] px-2 py-1 text-[8px] font-black uppercase tracking-[0.06em] text-[#d8f4ff]">
+                          ❄ +{snowEarned}
                         </span>
                       )}
                       {caseData.bonusCoins > 0 && (
@@ -10956,6 +11173,7 @@ export default function App() {
   const [notice, setNotice] = useState('')
   const [toasts, setToasts] = useState([])
   const [activeCase, setActiveCase] = useState(null)
+  const [winterEventOpen, setWinterEventOpen] = useState(false)
   const [storeOpen, setStoreOpen] = useState(false)
   const [donateOpen, setDonateOpen] = useState(false)
   const [activeSection, setActiveSection] = useState(readSectionFromHash)
@@ -11168,7 +11386,9 @@ export default function App() {
     lastUnseenRef.current = unseenPromos
   }, [unseenPromos, status, pushToast])
 
-  useBodyLock(Boolean(activeCase || storeOpen || donateOpen || historyOpen || withdrawSkin))
+  useBodyLock(
+    Boolean(activeCase || storeOpen || donateOpen || historyOpen || withdrawSkin || winterEventOpen),
+  )
 
   useEffect(() => {
     const syncSection = () => setActiveSection(readSectionFromHash())
@@ -11350,6 +11570,7 @@ export default function App() {
     if (upgradeFxTimerRef.current) clearTimeout(upgradeFxTimerRef.current)
     upgradeFxTimerRef.current = null
     setUpgradeFx(null)
+    setWinterEventOpen(false)
     setActiveCase(null)
     setStoreOpen(false)
     setDonateOpen(false)
@@ -11422,7 +11643,14 @@ export default function App() {
         onToggleSound={toggleSound}
         onLogout={logout}
       />
-      {status.event?.active && <WinterEventBar event={status.event} onNavigate={navigate} />}
+      {status.event?.active && (
+        <WinterEventBar
+          event={status.event}
+          user={user}
+          onNavigate={navigate}
+          onOpenEvent={() => setWinterEventOpen(true)}
+        />
+      )}
       {WINTER_THEME && (
         <WinterGarland className="relative z-20 mx-auto max-w-[1540px] px-3 sm:px-6 xl:px-8" />
       )}
@@ -11543,6 +11771,18 @@ export default function App() {
       {upgradeFx && <UpgradeFx key={upgradeFx.id} won={upgradeFx.won} />}
 
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
+
+      {winterEventOpen && (
+        <WinterEventModal
+          event={status.event}
+          user={user}
+          token={token}
+          onClose={() => setWinterEventOpen(false)}
+          onUpdate={applyUpdate}
+          onToast={pushToast}
+          onNavigate={navigate}
+        />
+      )}
 
       {activeCase && (
         <CaseModal
