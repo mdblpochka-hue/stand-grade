@@ -2217,14 +2217,6 @@ function winterEventInfo(now = new Date()) {
         description: 'Пополнение баланса',
       },
       {
-        id: 'snow-guaranteed',
-        threshold: 25,
-        type: 'guaranteed_upgrades',
-        upgrades: 1,
-        title: 'Гарант-апгрейд',
-        description: '+1 гарантированный апгрейд',
-      },
-      {
         id: 'snow-case',
         threshold: 50,
         type: 'case',
