@@ -121,6 +121,12 @@ function formatGold(value, decimals = true) {
   }).format(number)} G`
 }
 
+function formatSnowCost(value) {
+  return new Intl.NumberFormat('ru-RU').format(
+    Math.max(0, Math.trunc(Number(value) || 0)),
+  )
+}
+
 function formatPrice(value) {
   if (ACTIVE_GAME === 'cs2') return formatCs2Price(value, ACTIVE_CURRENCY)
   const number = Number(value) || 0
@@ -5016,6 +5022,16 @@ function WinterEventModal({
   )
   const rewards = event?.rewards || []
   const wheels = Array.isArray(event?.roulette?.wheels) ? event.roulette.wheels : []
+  const wheelCards = wheels.map((wheel, index) => ({ wheel, index }))
+  const regularWheelCards = wheelCards.filter(({ wheel }) => !wheel.elite)
+  const eliteWheelCards = wheelCards.filter(({ wheel }) => wheel.elite)
+  const eliteCostRange = eliteWheelCards.length
+    ? `${formatSnowCost(
+        Math.min(...eliteWheelCards.map(({ wheel }) => Number(wheel.cost) || 0)),
+      )} — ${formatSnowCost(
+        Math.max(...eliteWheelCards.map(({ wheel }) => Number(wheel.cost) || 0)),
+      )} ❄`
+    : ''
   const activeWheel =
     wheels[Math.min(wheelIndex, Math.max(0, wheels.length - 1))] || { cost: 5, prizes: [] }
   const roulettePrizes = Array.isArray(activeWheel.prizes) ? activeWheel.prizes : []
@@ -5067,6 +5083,58 @@ function WinterEventModal({
       return `${prize.name}${prize.price ? ` · ${formatPrice(prize.price)}` : ''}`
     }
     return 'Приз'
+  }
+
+  function renderWheelCard(wheel, index) {
+    const selected = index === wheelIndex
+    const isElite = Boolean(wheel.elite)
+    return (
+      <button
+        key={wheel.id}
+        type="button"
+        disabled={spinning}
+        onClick={() => chooseWheel(index)}
+        className={cx(
+          'rounded-xl border px-2 py-2 text-left transition disabled:opacity-50',
+          selected
+            ? isElite
+              ? 'border-[#ffcf4d]/70 bg-gradient-to-br from-[#ffcf4d]/15 via-[#ff9f43]/10 to-[#ff4d9d]/10 shadow-[0_0_22px_rgba(255,207,77,.16)]'
+              : 'border-[#ffcf4d]/45 bg-[#ffcf4d]/[0.08] shadow-[0_0_20px_rgba(255,207,77,.08)]'
+            : isElite
+              ? 'border-[#ffcf4d]/20 bg-white/[0.02] hover:border-[#ffcf4d]/45 hover:bg-[#ffcf4d]/[0.04]'
+              : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20',
+        )}
+      >
+        <div className="flex items-center justify-between gap-1">
+          <span
+            className={cx(
+              'truncate text-[8.5px] font-extrabold',
+              isElite ? 'text-[#ffe6a3]' : 'text-white/85',
+            )}
+          >
+            {wheel.name}
+          </span>
+          <span
+            className={cx(
+              'shrink-0 rounded border px-1 py-0.5 text-[7px] font-black',
+              isElite
+                ? 'border-[#ffcf4d]/30 bg-[#ffcf4d]/10 text-[#ffe6a3]'
+                : 'border-[#bfe9ff]/20 bg-[#bfe9ff]/10 text-[#cbefff]',
+            )}
+          >
+            {formatSnowCost(wheel.cost)} ❄
+          </span>
+        </div>
+        <div
+          className={cx(
+            'mt-0.5 text-[7px] font-semibold',
+            isElite ? 'text-[#ffcf4d]/45' : 'text-white/30',
+          )}
+        >
+          {isElite ? 'топ-скины' : 'призы-скины'}
+        </div>
+      </button>
+    )
   }
 
   function chooseWheel(index) {
@@ -5225,47 +5293,44 @@ function WinterEventModal({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-[8px] font-black uppercase tracking-[0.18em] text-[#ffcf4d]/60">
-                Snow roulette · 5 wheels
+                Snow roulette · {wheels.length} wheels
               </div>
               <div className="font-display text-[15px] font-black text-white">Снежная рулетка</div>
             </div>
             <span className="rounded-md border border-[#ffcf4d]/25 bg-[#ffcf4d]/10 px-2 py-1 text-[8px] font-black uppercase tracking-[0.08em] text-[#ffe6a3]">
-              {activeWheel.name} · {spinCost} ❄ за прокрутку
+              {activeWheel.name} · {formatSnowCost(spinCost)} ❄ за прокрутку
             </span>
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
-            {wheels.map((wheel, index) => (
-              <button
-                key={wheel.id}
-                type="button"
-                disabled={spinning}
-                onClick={() => chooseWheel(index)}
-                className={cx(
-                  'rounded-xl border px-2 py-2 text-left transition disabled:opacity-50',
-                  index === wheelIndex
-                    ? 'border-[#ffcf4d]/45 bg-[#ffcf4d]/[0.08] shadow-[0_0_20px_rgba(255,207,77,.08)]'
-                    : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20',
-                )}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="truncate text-[8.5px] font-extrabold text-white/85">
-                    {wheel.name}
-                  </span>
-                  <span className="shrink-0 rounded border border-[#bfe9ff]/20 bg-[#bfe9ff]/10 px-1 py-0.5 text-[7px] font-black text-[#cbefff]">
-                    {wheel.cost} ❄
-                  </span>
-                </div>
-                <div className="mt-0.5 text-[7px] font-semibold text-white/30">призы-скины</div>
-              </button>
-            ))}
+            {regularWheelCards.map(({ wheel, index }) => renderWheelCard(wheel, index))}
           </div>
+
+          {eliteWheelCards.length > 0 && (
+            <div className="mt-2.5 rounded-xl border border-[#ffcf4d]/20 bg-gradient-to-br from-[#ffcf4d]/[0.07] via-[#ff9f43]/[0.03] to-[#ff4d9d]/[0.07] p-2">
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1 px-0.5">
+                <span className="flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[0.16em] text-[#ffe6a3]">
+                  <Icon name="crown" size={11} />
+                  Элитные колёса
+                </span>
+                <span className="text-[7px] font-bold uppercase tracking-[0.08em] text-white/30">
+                  топ-скины · {eliteCostRange}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                {eliteWheelCards.map(({ wheel, index }) => renderWheelCard(wheel, index))}
+              </div>
+            </div>
+          )}
 
           <div className="mt-3 flex flex-col items-center gap-4 sm:flex-row sm:items-center">
             <div className="relative h-[224px] w-[224px] shrink-0 sm:h-[248px] sm:w-[248px]">
               <div className="absolute left-1/2 -top-1 z-20 h-0 w-0 -translate-x-1/2 border-x-[7px] border-t-[12px] border-x-transparent border-t-[#ffcf4d] drop-shadow-[0_0_8px_rgba(255,207,77,.8)]" />
               <div
-                className="absolute inset-0 overflow-hidden rounded-full border-4 border-[#1a2a4a] shadow-[0_0_32px_rgba(0,0,0,.45)]"
+                className={cx(
+                  'absolute inset-0 overflow-hidden rounded-full border-4 shadow-[0_0_32px_rgba(0,0,0,.45)]',
+                  activeWheel.elite ? 'border-[#ffcf4d]/55' : 'border-[#1a2a4a]',
+                )}
                 style={{
                   background: wheelGradient,
                   transform: `rotate(${wheelRotation}deg)`,
@@ -5308,7 +5373,7 @@ function WinterEventModal({
 
             <div className="min-w-0 flex-1 text-center sm:text-left">
               <p className="text-[9px] leading-relaxed text-white/40">
-                Пять колёс с разными скинами и разной ценой прокрутки. Выпавший скин сразу попадает в
+                Пять обычных колёс и четыре элитных с топовыми скинами. Выпавший скин сразу попадает в
                 инвентарь. Донат тоже приносит снежинки — пополняй баланс и крути ещё.
               </p>
               {lastPrize && (
@@ -5325,8 +5390,8 @@ function WinterEventModal({
                 {spinning
                   ? 'Крутим...'
                   : snowBalance < spinCost
-                    ? `Нужно ${spinCost} ❄`
-                    : `Крутить за ${spinCost} ❄`}
+                    ? `Нужно ${formatSnowCost(spinCost)} ❄`
+                    : `Крутить за ${formatSnowCost(spinCost)} ❄`}
               </button>
               <div className="mt-2 text-[7px] font-semibold uppercase tracking-[0.08em] text-white/25">
                 {roulettePrizes.length

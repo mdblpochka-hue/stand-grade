@@ -2191,9 +2191,46 @@ const WINTER_WHEEL_DEFS = [
   { id: 'ice', name: 'Льдинка', cost: 10, color: '#35ff87', from: 0.15, to: 0.34 },
   { id: 'blizzard', name: 'Метель', cost: 20, color: '#ffcf4d', from: 0.3, to: 0.55 },
   { id: 'aurora', name: 'Сияние', cost: 40, color: '#c08bff', from: 0.52, to: 0.78 },
-  { id: 'jackpot', name: 'Джекпот', cost: 80, color: '#ff5d7a', from: 0.75, to: 0.995 },
+  { id: 'jackpot', name: 'Джекпот', cost: 80, color: '#ff5d7a', from: 0.75, to: 0.9 },
+  {
+    id: 'elite-300',
+    name: 'Элита',
+    cost: 300,
+    color: '#ffd36b',
+    from: 0.93,
+    to: 0.965,
+    elite: true,
+  },
+  {
+    id: 'elite-1000',
+    name: 'Легенда',
+    cost: 1000,
+    color: '#ffb347',
+    from: 0.965,
+    to: 0.985,
+    elite: true,
+  },
+  {
+    id: 'elite-4000',
+    name: 'Мифик',
+    cost: 4000,
+    color: '#ff7a59',
+    from: 0.985,
+    to: 0.995,
+    elite: true,
+  },
+  {
+    id: 'elite-10000',
+    name: 'Абсолют',
+    cost: 10000,
+    color: '#ff4d9d',
+    from: 0.995,
+    to: 1,
+    elite: true,
+  },
 ]
 const WINTER_WHEEL_WEIGHTS = [300, 220, 160, 110, 80, 50, 30, 10]
+const WINTER_ELITE_WHEEL_WEIGHTS = [260, 200, 160, 120, 90, 65, 45, 20]
 const WINTER_WHEEL_PALETTE = [
   '#7bdcff',
   '#35ff87',
@@ -2204,6 +2241,29 @@ const WINTER_WHEEL_PALETTE = [
   '#c08bff',
   '#ff8b6b',
 ]
+const WINTER_ELITE_PALETTE = [
+  '#ffe29a',
+  '#ffcf4d',
+  '#ffb347',
+  '#ff9f43',
+  '#ffab5e',
+  '#ff8b6b',
+  '#ff7a8a',
+  '#ff5d9e',
+]
+const WINTER_ELITE_EXCLUDED_ITEMS = new Set([
+  '',
+  'Sticker',
+  'Charm',
+  'Box',
+  'Crate',
+  'Case',
+  'Weapon Case',
+  'Sticker Pack',
+  'Charm Pack',
+  'Graffiti Pack',
+  'GOLD PASS',
+])
 const winterWheelCache = { key: '', data: null }
 
 function formatWheelShort(value) {
@@ -2220,55 +2280,66 @@ function buildWinterRoulette() {
   const catalog = [...SKINS]
     .filter((skin) => Number(skin.price) > 0)
     .sort((a, b) => a.price - b.price)
+  const eliteCatalog = catalog.filter(
+    (skin) => !WINTER_ELITE_EXCLUDED_ITEMS.has(String(skin.weapon || '')),
+  )
   const used = new Set()
 
-  const pickAt = (quantile) => {
-    if (!catalog.length) return null
+  const pickAt = (source, quantile) => {
+    if (!source.length) return null
     const index = Math.min(
-      catalog.length - 1,
-      Math.max(0, Math.round((catalog.length - 1) * quantile)),
+      source.length - 1,
+      Math.max(0, Math.round((source.length - 1) * quantile)),
     )
-    for (let distance = 0; distance < catalog.length; distance += 1) {
+    for (let distance = 0; distance < source.length; distance += 1) {
       const candidates =
         distance === 0 ? [index] : [index + distance, index - distance]
       for (const candidate of candidates) {
         if (
           candidate >= 0 &&
-          candidate < catalog.length &&
-          !used.has(catalog[candidate].id)
+          candidate < source.length &&
+          !used.has(source[candidate].id)
         ) {
-          return catalog[candidate]
+          return source[candidate]
         }
       }
     }
-    return catalog[index]
+    return source[index]
   }
 
   const wheels = WINTER_WHEEL_DEFS.map((def, wheelIndex) => {
-    const prizes = []
+    const source = def.elite ? eliteCatalog : catalog
+    const picked = []
     for (let index = 0; index < 8; index += 1) {
       const quantile = def.from + ((def.to - def.from) * index) / 7
-      const skin = pickAt(quantile)
+      const skin = pickAt(source, quantile)
       if (!skin || used.has(skin.id)) continue
       used.add(skin.id)
-      prizes.push({
-        id: `${def.id}-${index}`,
-        type: 'skin',
-        skinId: skin.id,
-        name: skin.name,
-        rarity: skin.rarity,
-        price: skin.price,
-        short: formatWheelShort(skin.price),
-        color: WINTER_WHEEL_PALETTE[index % WINTER_WHEEL_PALETTE.length],
-        weight: WINTER_WHEEL_WEIGHTS[index],
-      })
+      picked.push(skin)
     }
+    picked.sort((a, b) => a.price - b.price)
+    const palette = def.elite ? WINTER_ELITE_PALETTE : WINTER_WHEEL_PALETTE
+    const weights = def.elite ? WINTER_ELITE_WHEEL_WEIGHTS : WINTER_WHEEL_WEIGHTS
+    const prizes = picked.map((skin, index) => ({
+      id: `${def.id}-${index}`,
+      type: 'skin',
+      skinId: skin.id,
+      name: skin.name,
+      rarity: skin.rarity,
+      price: skin.price,
+      short: formatWheelShort(skin.price),
+      color: palette[index % palette.length],
+      weight: weights[index] || weights[weights.length - 1],
+    }))
     return {
       id: def.id,
       name: def.name,
       cost: def.cost,
       color: def.color,
-      description: `${wheelIndex + 1} из 5 · призы-скины`,
+      elite: Boolean(def.elite),
+      description: def.elite
+        ? 'элитное колесо · топ-скины'
+        : `${wheelIndex + 1} из 5 · призы-скины`,
       prizes,
     }
   })
