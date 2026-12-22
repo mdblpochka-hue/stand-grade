@@ -4991,9 +4991,20 @@ function WheelSkinArt({ skin, className = '' }) {
   return <WeaponArt skin={skin} className={className} />
 }
 
-function WinterEventModal({ event, user, token, catalog = [], onClose, onUpdate, onToast, onNavigate }) {
+function WinterEventModal({
+  event,
+  user,
+  token,
+  catalog = [],
+  fast = false,
+  onClose,
+  onUpdate,
+  onToast,
+  onNavigate,
+}) {
   const [busyId, setBusyId] = useState('')
   const [spinning, setSpinning] = useState(false)
+  const [spinDuration, setSpinDuration] = useState(3800)
   const [wheelRotation, setWheelRotation] = useState(0)
   const [wheelIndex, setWheelIndex] = useState(0)
   const [lastPrize, setLastPrize] = useState(null)
@@ -5076,16 +5087,18 @@ function WinterEventModal({ event, user, token, catalog = [], onClose, onUpdate,
         body: { wheelId: activeWheel.id },
       })
       onUpdate(data)
+      const duration = fast ? 600 : 3800
+      setSpinDuration(duration)
       const index = Math.max(0, Math.trunc(Number(data.prizeIndex) || 0))
       const landing =
         index * sectorAngle + sectorAngle * (0.16 + Math.random() * 0.68)
-      const turns = 5 + Math.floor(Math.random() * 3)
+      const turns = (fast ? 3 : 5) + Math.floor(Math.random() * 3)
       setWheelRotation((previous) => {
         const current = ((previous % 360) + 360) % 360
         const delta = ((360 - landing - current) % 360 + 360) % 360
         return previous + 360 * turns + delta
       })
-      spinSoundRef.current = startSnowWheelSpin(3800)
+      spinSoundRef.current = startSnowWheelSpin(duration)
       spinTimerRef.current = setTimeout(() => {
         if (spinSoundRef.current) {
           spinSoundRef.current()
@@ -5096,7 +5109,7 @@ function WinterEventModal({ event, user, token, catalog = [], onClose, onUpdate,
         setLastPrize(data.prize)
         onToast(data.message, 'success', 'Снежная рулетка')
         playSnowWheelResult(data.prize)
-      }, 3950)
+      }, duration + 150)
     } catch (error) {
       setSpinning(false)
       onToast(error.message, 'error')
@@ -5257,7 +5270,7 @@ function WinterEventModal({ event, user, token, catalog = [], onClose, onUpdate,
                   background: wheelGradient,
                   transform: `rotate(${wheelRotation}deg)`,
                   transition: spinning
-                    ? 'transform 3.8s cubic-bezier(0.12, 0.65, 0.16, 1)'
+                    ? `transform ${spinDuration}ms cubic-bezier(0.12, 0.65, 0.16, 1)`
                     : 'none',
                 }}
               >
@@ -12019,6 +12032,7 @@ export default function App() {
           user={user}
           token={token}
           catalog={catalog}
+          fast={fast}
           onClose={() => setWinterEventOpen(false)}
           onUpdate={applyUpdate}
           onToast={pushToast}
