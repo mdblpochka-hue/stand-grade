@@ -4970,7 +4970,28 @@ function WinterEventBar({ event, user, onNavigate, onOpenEvent }) {
   )
 }
 
-function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNavigate }) {
+function WheelSkinArt({ skin, className = '' }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    setFailed(false)
+  }, [skin?.id, skin?.image])
+  if (!skin) return null
+  if (skin.image && !failed) {
+    return (
+      <img
+        src={skin.image}
+        alt={skin.name || ''}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(true)}
+        className={cx('object-contain drop-shadow-[0_5px_9px_rgba(0,0,0,.5)]', className)}
+      />
+    )
+  }
+  return <WeaponArt skin={skin} className={className} />
+}
+
+function WinterEventModal({ event, user, token, catalog = [], onClose, onUpdate, onToast, onNavigate }) {
   const [busyId, setBusyId] = useState('')
   const [spinning, setSpinning] = useState(false)
   const [wheelRotation, setWheelRotation] = useState(0)
@@ -4978,6 +4999,10 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
   const [lastPrize, setLastPrize] = useState(null)
   const spinTimerRef = useRef(null)
   const spinSoundRef = useRef(null)
+  const skinById = useMemo(
+    () => new Map((Array.isArray(catalog) ? catalog : []).map((skin) => [skin.id, skin])),
+    [catalog],
+  )
   const rewards = event?.rewards || []
   const wheels = Array.isArray(event?.roulette?.wheels) ? event.roulette.wheels : []
   const activeWheel =
@@ -5224,7 +5249,7 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
           </div>
 
           <div className="mt-3 flex flex-col items-center gap-4 sm:flex-row sm:items-center">
-            <div className="relative h-[196px] w-[196px] shrink-0 sm:h-[210px] sm:w-[210px]">
+            <div className="relative h-[224px] w-[224px] shrink-0 sm:h-[248px] sm:w-[248px]">
               <div className="absolute left-1/2 -top-1 z-20 h-0 w-0 -translate-x-1/2 border-x-[7px] border-t-[12px] border-x-transparent border-t-[#ffcf4d] drop-shadow-[0_0_8px_rgba(255,207,77,.8)]" />
               <div
                 className="absolute inset-0 overflow-hidden rounded-full border-4 border-[#1a2a4a] shadow-[0_0_32px_rgba(0,0,0,.45)]"
@@ -5236,19 +5261,32 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
                     : 'none',
                 }}
               >
-                {roulettePrizes.map((prize, index) => (
-                  <div
-                    key={prize.id}
-                    className="pointer-events-none absolute inset-0"
-                    style={{
-                      transform: `rotate(${index * sectorAngle + sectorAngle / 2}deg)`,
-                    }}
-                  >
-                    <span className="absolute left-1/2 top-[14px] -translate-x-1/2 whitespace-nowrap text-[7px] font-black uppercase tracking-[-0.02em] text-[#07101f] sm:text-[8px]">
-                      {prize.short}
-                    </span>
-                  </div>
-                ))}
+                {roulettePrizes.map((prize, index) => {
+                  const prizeSkin = skinById.get(prize.skinId) || {
+                    ...prize,
+                    id: prize.skinId,
+                  }
+                  return (
+                    <div
+                      key={prize.id}
+                      title={`${prize.name} · ${formatPrice(prize.price)}`}
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        transform: `rotate(${index * sectorAngle + sectorAngle / 2}deg)`,
+                      }}
+                    >
+                      <div className="absolute left-1/2 top-[8px] flex -translate-x-1/2 flex-col items-center gap-0.5 sm:top-[10px]">
+                        <WheelSkinArt
+                          skin={prizeSkin}
+                          className="h-[34px] w-[58px] sm:h-[40px] sm:w-[68px]"
+                        />
+                        <span className="rounded bg-white/40 px-1 py-0.5 text-[6.5px] font-black leading-none text-[#07101f] sm:text-[7px]">
+                          {prize.short}
+                        </span>
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
               <div className="absolute left-1/2 top-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-[#1a2a4a] bg-[#0b1428] text-[#ffcf4d] shadow-[inset_0_0_18px_rgba(0,0,0,.6)]">
                 <Icon name="snowflake" size={20} />
@@ -11980,6 +12018,7 @@ export default function App() {
           event={status.event}
           user={user}
           token={token}
+          catalog={catalog}
           onClose={() => setWinterEventOpen(false)}
           onUpdate={applyUpdate}
           onToast={pushToast}
