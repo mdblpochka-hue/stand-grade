@@ -4974,12 +4974,16 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
   const [busyId, setBusyId] = useState('')
   const [spinning, setSpinning] = useState(false)
   const [wheelRotation, setWheelRotation] = useState(0)
+  const [wheelIndex, setWheelIndex] = useState(0)
   const [lastPrize, setLastPrize] = useState(null)
   const spinTimerRef = useRef(null)
   const spinSoundRef = useRef(null)
   const rewards = event?.rewards || []
-  const roulettePrizes = Array.isArray(event?.roulette?.prizes) ? event.roulette.prizes : []
-  const spinCost = Math.max(1, Math.trunc(Number(event?.roulette?.spinCost) || 5))
+  const wheels = Array.isArray(event?.roulette?.wheels) ? event.roulette.wheels : []
+  const activeWheel =
+    wheels[Math.min(wheelIndex, Math.max(0, wheels.length - 1))] || { cost: 5, prizes: [] }
+  const roulettePrizes = Array.isArray(activeWheel.prizes) ? activeWheel.prizes : []
+  const spinCost = Math.max(1, Math.trunc(Number(activeWheel.cost) || 5))
   const snowBalance = Math.max(0, Math.trunc(Number(user?.winterEvent?.snowflakes) || 0))
   const snowTotal = Math.max(
     snowBalance,
@@ -4990,6 +4994,9 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
   const progress = Math.min(100, (snowTotal / maxThreshold) * 100)
   const nextReward = rewards.find((reward) => !claimedSet.has(reward.id))
   const sectorAngle = roulettePrizes.length ? 360 / roulettePrizes.length : 45
+  const wheelPriceList = roulettePrizes.map((prize) => Number(prize.price) || 0)
+  const wheelMinPrice = wheelPriceList.length ? Math.min(...wheelPriceList) : 0
+  const wheelMaxPrice = wheelPriceList.length ? Math.max(...wheelPriceList) : 0
   const wheelGradient = roulettePrizes.length
     ? `conic-gradient(${roulettePrizes
         .map((prize, index) => {
@@ -5020,7 +5027,17 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
     if (prize.type === 'gold') return `+${formatPrice(prize.amount)}`
     if (prize.type === 'snowflakes') return `+${prize.amount} ❄`
     if (prize.type === 'case') return `Кейс «${prize.caseName || 'Зимний'}»`
+    if (prize.type === 'skin') {
+      return `${prize.name}${prize.price ? ` · ${formatPrice(prize.price)}` : ''}`
+    }
     return 'Приз'
+  }
+
+  function chooseWheel(index) {
+    if (spinning || index === wheelIndex) return
+    setWheelIndex(index)
+    setWheelRotation(0)
+    setLastPrize(null)
   }
 
   async function spinRoulette() {
@@ -5031,7 +5048,7 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
       const data = await apiRequest('/api/winter-event/spin', {
         method: 'POST',
         token,
-        body: {},
+        body: { wheelId: activeWheel.id },
       })
       onUpdate(data)
       const index = Math.max(0, Math.trunc(Number(data.prizeIndex) || 0))
@@ -5170,13 +5187,40 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-[8px] font-black uppercase tracking-[0.18em] text-[#ffcf4d]/60">
-                Snow roulette
+                Snow roulette · 5 wheels
               </div>
               <div className="font-display text-[15px] font-black text-white">Снежная рулетка</div>
             </div>
             <span className="rounded-md border border-[#ffcf4d]/25 bg-[#ffcf4d]/10 px-2 py-1 text-[8px] font-black uppercase tracking-[0.08em] text-[#ffe6a3]">
-              {spinCost} ❄ за прокрутку
+              {activeWheel.name} · {spinCost} ❄ за прокрутку
             </span>
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+            {wheels.map((wheel, index) => (
+              <button
+                key={wheel.id}
+                type="button"
+                disabled={spinning}
+                onClick={() => chooseWheel(index)}
+                className={cx(
+                  'rounded-xl border px-2 py-2 text-left transition disabled:opacity-50',
+                  index === wheelIndex
+                    ? 'border-[#ffcf4d]/45 bg-[#ffcf4d]/[0.08] shadow-[0_0_20px_rgba(255,207,77,.08)]'
+                    : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20',
+                )}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="truncate text-[8.5px] font-extrabold text-white/85">
+                    {wheel.name}
+                  </span>
+                  <span className="shrink-0 rounded border border-[#bfe9ff]/20 bg-[#bfe9ff]/10 px-1 py-0.5 text-[7px] font-black text-[#cbefff]">
+                    {wheel.cost} ❄
+                  </span>
+                </div>
+                <div className="mt-0.5 text-[7px] font-semibold text-white/30">призы-скины</div>
+              </button>
+            ))}
           </div>
 
           <div className="mt-3 flex flex-col items-center gap-4 sm:flex-row sm:items-center">
@@ -5213,8 +5257,8 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
 
             <div className="min-w-0 flex-1 text-center sm:text-left">
               <p className="text-[9px] leading-relaxed text-white/40">
-                Крути бесконечно: выпадают валюта, снежинки и бесплатные кейсы. Донат тоже приносит
-                снежинки — пополняй баланс и крути ещё.
+                Пять колёс с разными скинами и разной ценой прокрутки. Выпавший скин сразу попадает в
+                инвентарь. Донат тоже приносит снежинки — пополняй баланс и крути ещё.
               </p>
               {lastPrize && (
                 <div className="mt-2 rounded-lg border border-acid/25 bg-acid/[0.08] px-3 py-2 text-[10px] font-black text-acid">
@@ -5234,7 +5278,9 @@ function WinterEventModal({ event, user, token, onClose, onUpdate, onToast, onNa
                     : `Крутить за ${spinCost} ❄`}
               </button>
               <div className="mt-2 text-[7px] font-semibold uppercase tracking-[0.08em] text-white/25">
-                Призы: 5–1 000, снежинки, бесплатный кейс
+                {roulettePrizes.length
+                  ? `Скины в колесе: ${formatPrice(wheelMinPrice)} — ${formatPrice(wheelMaxPrice)}`
+                  : 'Нет призов'}
               </div>
             </div>
           </div>

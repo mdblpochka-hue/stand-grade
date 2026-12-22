@@ -2186,6 +2186,99 @@ function ensureDay() {
   return today
 }
 
+const WINTER_WHEEL_DEFS = [
+  { id: 'snow', name: 'Снежинка', cost: 5, color: '#7bdcff', from: 0.03, to: 0.18 },
+  { id: 'ice', name: 'Льдинка', cost: 10, color: '#35ff87', from: 0.15, to: 0.34 },
+  { id: 'blizzard', name: 'Метель', cost: 20, color: '#ffcf4d', from: 0.3, to: 0.55 },
+  { id: 'aurora', name: 'Сияние', cost: 40, color: '#c08bff', from: 0.52, to: 0.78 },
+  { id: 'jackpot', name: 'Джекпот', cost: 80, color: '#ff5d7a', from: 0.75, to: 0.995 },
+]
+const WINTER_WHEEL_WEIGHTS = [300, 220, 160, 110, 80, 50, 30, 10]
+const WINTER_WHEEL_PALETTE = [
+  '#7bdcff',
+  '#35ff87',
+  '#bfe9ff',
+  '#ffe29a',
+  '#9fdcff',
+  '#ffcf4d',
+  '#c08bff',
+  '#ff8b6b',
+]
+const winterWheelCache = { key: '', data: null }
+
+function formatWheelShort(value) {
+  const num = Number(value) || 0
+  if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`
+  if (num >= 10000) return `${Math.round(num / 1000)}k`
+  if (num >= 1000) return `${(num / 1000).toFixed(1)}k`
+  return `${Math.round(num)}`
+}
+
+function buildWinterRoulette() {
+  const key = activeGame
+  if (winterWheelCache.key === key && winterWheelCache.data) return winterWheelCache.data
+  const catalog = [...SKINS]
+    .filter((skin) => Number(skin.price) > 0)
+    .sort((a, b) => a.price - b.price)
+  const used = new Set()
+
+  const pickAt = (quantile) => {
+    if (!catalog.length) return null
+    const index = Math.min(
+      catalog.length - 1,
+      Math.max(0, Math.round((catalog.length - 1) * quantile)),
+    )
+    for (let distance = 0; distance < catalog.length; distance += 1) {
+      const candidates =
+        distance === 0 ? [index] : [index + distance, index - distance]
+      for (const candidate of candidates) {
+        if (
+          candidate >= 0 &&
+          candidate < catalog.length &&
+          !used.has(catalog[candidate].id)
+        ) {
+          return catalog[candidate]
+        }
+      }
+    }
+    return catalog[index]
+  }
+
+  const wheels = WINTER_WHEEL_DEFS.map((def, wheelIndex) => {
+    const prizes = []
+    for (let index = 0; index < 8; index += 1) {
+      const quantile = def.from + ((def.to - def.from) * index) / 7
+      const skin = pickAt(quantile)
+      if (!skin || used.has(skin.id)) continue
+      used.add(skin.id)
+      prizes.push({
+        id: `${def.id}-${index}`,
+        type: 'skin',
+        skinId: skin.id,
+        name: skin.name,
+        rarity: skin.rarity,
+        price: skin.price,
+        short: formatWheelShort(skin.price),
+        color: WINTER_WHEEL_PALETTE[index % WINTER_WHEEL_PALETTE.length],
+        weight: WINTER_WHEEL_WEIGHTS[index],
+      })
+    }
+    return {
+      id: def.id,
+      name: def.name,
+      cost: def.cost,
+      color: def.color,
+      description: `${wheelIndex + 1} из 5 · призы-скины`,
+      prizes,
+    }
+  })
+
+  const data = { wheels }
+  winterWheelCache.key = key
+  winterWheelCache.data = data
+  return data
+}
+
 function winterEventInfo(now = new Date()) {
   const month = now.getMonth()
   const date = now.getDate()
@@ -2234,84 +2327,7 @@ function winterEventInfo(now = new Date()) {
         description: 'Крупное пополнение баланса',
       },
     ],
-    roulette: {
-      spinCost: 10,
-      prizes: [
-        {
-          id: 'rw-5',
-          type: 'gold',
-          amount: 5,
-          short: '5',
-          color: '#7bdcff',
-          weight: 260,
-        },
-        {
-          id: 'rw-10',
-          type: 'gold',
-          amount: 10,
-          short: '10',
-          color: '#35ff87',
-          weight: 220,
-        },
-        {
-          id: 'rw-25',
-          type: 'gold',
-          amount: 25,
-          short: '25',
-          color: '#bfe9ff',
-          weight: 180,
-        },
-        {
-          id: 'rw-50',
-          type: 'gold',
-          amount: 50,
-          short: '50',
-          color: '#ffe29a',
-          weight: 130,
-        },
-        {
-          id: 'rw-snow-5',
-          type: 'snowflakes',
-          amount: 5,
-          short: '5 ❄',
-          color: '#9fdcff',
-          weight: 90,
-        },
-        {
-          id: 'rw-100',
-          type: 'gold',
-          amount: 100,
-          short: '100',
-          color: '#ffcf4d',
-          weight: 75,
-        },
-        {
-          id: 'rw-250',
-          type: 'gold',
-          amount: 250,
-          short: '250',
-          color: '#c08bff',
-          weight: 38,
-        },
-        {
-          id: 'rw-case',
-          type: 'case',
-          caseId: winterCase?.id || '',
-          caseName: winterCase?.name || 'Зимний кейс',
-          short: 'Кейс',
-          color: '#ffb86b',
-          weight: 6,
-        },
-        {
-          id: 'rw-1000',
-          type: 'gold',
-          amount: 1000,
-          short: '1000',
-          color: '#ff5d7a',
-          weight: 1,
-        },
-      ],
-    },
+    roulette: buildWinterRoulette(),
   }
 }
 
@@ -4481,8 +4497,14 @@ app.post('/api/winter-event/spin', auth, (req, res) => {
   if (!event.active) {
     return sendError(res, 400, 'EVENT_INACTIVE', 'Зимний ивент уже завершён')
   }
-  const spinCost = Math.max(1, Math.trunc(Number(event.roulette?.spinCost) || 10))
-  const prizes = Array.isArray(event.roulette?.prizes) ? event.roulette.prizes : []
+  const wheels = Array.isArray(event.roulette?.wheels) ? event.roulette.wheels : []
+  const wheelId = String(req.body?.wheelId || '')
+  const wheel = wheels.find((item) => item.id === wheelId) || wheels[0]
+  if (!wheel) {
+    return sendError(res, 400, 'BAD_WHEEL', 'Колесо не найдено')
+  }
+  const spinCost = Math.max(1, Math.trunc(Number(wheel.cost) || 5))
+  const prizes = Array.isArray(wheel.prizes) ? wheel.prizes : []
   if (!prizes.length) {
     return sendError(res, 500, 'NO_PRIZES', 'Призы рулетки не настроены')
   }
@@ -4513,6 +4535,7 @@ app.post('/api/winter-event/spin', auth, (req, res) => {
     roll -= weight
   }
   const prize = prizes[prizeIndex]
+  let responsePrize = { ...prize }
 
   let message = ''
   if (prize.type === 'gold') {
@@ -4536,15 +4559,35 @@ app.post('/api/winter-event/spin', auth, (req, res) => {
     user.freeCaseCredits[config.id] =
       Math.max(0, Math.trunc(Number(user.freeCaseCredits[config.id]) || 0)) + 1
     message = `Рулетка: бесплатный кейс «${config.name}»`
+  } else if (prize.type === 'skin') {
+    const skin = SKIN_BY_ID.get(prize.skinId)
+    if (!skin) {
+      progress.snowflakes += spinCost
+      return sendError(res, 409, 'SKIN_NOT_FOUND', 'Скин для приза больше недоступен')
+    }
+    const entry = makeInventoryEntry(skin)
+    user.inventory.unshift(entry)
+    pushLiveDrop(user, skin, 'case')
+    responsePrize = {
+      ...prize,
+      winner: {
+        ...skin,
+        instanceId: entry.instanceId,
+        obtainedAt: entry.obtainedAt,
+        upgradeChances: upgradeChancesFor(skin),
+      },
+    }
+    message = `Рулетка: ${skin.name}`
   }
 
   saveState()
   res.json({
     ok: true,
     message,
-    prize,
+    prize: responsePrize,
     prizeIndex,
     spinCost,
+    wheelId: wheel.id,
     user: publicUser(user),
     daily: buildDaily(),
     event: winterEventInfo(),

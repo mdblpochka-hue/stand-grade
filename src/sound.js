@@ -252,15 +252,26 @@ export function playSnowWheelResult(prize = {}) {
   lastResultSoundAt = Date.now()
   const type = prize?.type || 'gold'
   const amount = Number(prize?.amount) || 0
+  const skinPrice = Number(prize?.price) || 0
+  const skinRarity = String(prize?.rarity || '')
+  const highSkin =
+    type === 'skin' &&
+    (skinPrice >= 1000 ||
+      ['Legendary', 'Arcane', 'Covert', 'Extraordinary', 'Contraband'].includes(skinRarity))
+  const rareSkin =
+    type === 'skin' &&
+    !highSkin &&
+    (skinPrice >= 300 ||
+      ['Epic', 'Classified', 'Restricted'].includes(skinRarity))
 
-  if (type === 'case' || (type === 'gold' && amount >= 250)) {
+  if (highSkin || type === 'case' || (type === 'gold' && amount >= 250)) {
     ;[659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((freq, index) => {
       bell(freq, { duration: 0.42, gain: 0.02, delay: index * 0.07 })
     })
     winterSparkle(1567.98, 0.008)
     return
   }
-  if (type === 'gold' && amount >= 100) {
+  if (rareSkin || (type === 'gold' && amount >= 100)) {
     ;[659.25, 880, 1046.5].forEach((freq, index) => {
       bell(freq, { duration: 0.34, gain: 0.018, delay: index * 0.07 })
     })
