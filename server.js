@@ -2187,50 +2187,21 @@ function ensureDay() {
 }
 
 const WINTER_WHEEL_DEFS = [
-  { id: 'snow', name: 'Снежинка', cost: 5, color: '#7bdcff', from: 0.03, to: 0.18 },
-  { id: 'ice', name: 'Льдинка', cost: 10, color: '#35ff87', from: 0.15, to: 0.34 },
-  { id: 'blizzard', name: 'Метель', cost: 20, color: '#ffcf4d', from: 0.3, to: 0.55 },
-  { id: 'aurora', name: 'Сияние', cost: 40, color: '#c08bff', from: 0.52, to: 0.78 },
-  { id: 'jackpot', name: 'Джекпот', cost: 80, color: '#ff5d7a', from: 0.75, to: 0.9 },
-  {
-    id: 'elite-300',
-    name: 'Элита',
-    cost: 300,
-    color: '#ffd36b',
-    from: 0.93,
-    to: 0.965,
-    elite: true,
-  },
-  {
-    id: 'elite-1000',
-    name: 'Легенда',
-    cost: 1000,
-    color: '#ffb347',
-    from: 0.965,
-    to: 0.985,
-    elite: true,
-  },
-  {
-    id: 'elite-4000',
-    name: 'Мифик',
-    cost: 4000,
-    color: '#ff7a59',
-    from: 0.985,
-    to: 0.995,
-    elite: true,
-  },
-  {
-    id: 'elite-10000',
-    name: 'Абсолют',
-    cost: 10000,
-    color: '#ff4d9d',
-    from: 0.995,
-    to: 1,
-    elite: true,
-  },
+  { id: 'snow', name: 'Снежинка', cost: 5, color: '#7bdcff' },
+  { id: 'ice', name: 'Льдинка', cost: 10, color: '#35ff87' },
+  { id: 'blizzard', name: 'Метель', cost: 20, color: '#ffcf4d' },
+  { id: 'aurora', name: 'Сияние', cost: 40, color: '#c08bff' },
+  { id: 'jackpot', name: 'Джекпот', cost: 80, color: '#ff5d7a' },
+  { id: 'elite-300', name: 'Элита', cost: 300, color: '#ffd36b', elite: true },
+  { id: 'elite-1000', name: 'Легенда', cost: 1000, color: '#ffb347', elite: true },
+  { id: 'elite-4000', name: 'Мифик', cost: 4000, color: '#ff7a59', elite: true },
+  { id: 'elite-10000', name: 'Абсолют', cost: 10000, color: '#ff4d9d', elite: true },
 ]
-const WINTER_WHEEL_WEIGHTS = [300, 220, 160, 110, 80, 50, 30, 10]
-const WINTER_ELITE_WHEEL_WEIGHTS = [260, 200, 160, 120, 90, 65, 45, 20]
+const WINTER_SNOWFLAKE_VALUE_STEP = 15
+const WINTER_WHEEL_TARGET_RTP = 0.7
+const WINTER_WHEEL_WEIGHT_SCALE = 10000
+const WINTER_WHEEL_BANDS = [0.15, 0.25, 0.4, 0.6, 0.9, 1.4, 2.3, 4.5]
+const WINTER_ELITE_WHEEL_BANDS = [0.55, 0.75, 1, 1.35, 1.85, 2.7, 4.5, 9]
 const WINTER_WHEEL_PALETTE = [
   '#7bdcff',
   '#35ff87',
@@ -2251,7 +2222,7 @@ const WINTER_ELITE_PALETTE = [
   '#ff7a8a',
   '#ff5d9e',
 ]
-const WINTER_ELITE_EXCLUDED_ITEMS = new Set([
+const WINTER_WHEEL_EXCLUDED_ITEMS = new Set([
   '',
   'Sticker',
   'Charm',
@@ -2274,52 +2245,109 @@ function formatWheelShort(value) {
   return `${Math.round(num)}`
 }
 
+function makeWinterWheelWeights(prices, targetValue) {
+  const count = prices.length
+  if (!count) return []
+  const scale = WINTER_WHEEL_WEIGHT_SCALE
+  if (count === 1) return [scale]
+  if (prices[0] >= targetValue) {
+    return prices.map((_, index) =>
+      index === 0 ? Math.max(1, scale - (count - 1)) : 1,
+    )
+  }
+
+  const evAt = (ratio) => {
+    let weight = 1
+    let weightSum = 0
+    let valueSum = 0
+    for (let index = 0; index < count; index += 1) {
+      if (index > 0) weight /= ratio
+      weightSum += weight
+      valueSum += prices[index] * weight
+    }
+    return valueSum / weightSum
+  }
+
+  let ratio = 1
+  if (evAt(1) > targetValue) {
+    let low = 1
+    let high = 2
+    while (evAt(high) > targetValue && high < 1e9) high *= 2
+    for (let step = 0; step < 80; step += 1) {
+      const mid = (low + high) / 2
+      if (evAt(mid) > targetValue) low = mid
+      else high = mid
+    }
+    ratio = (low + high) / 2
+  }
+
+  const raw = []
+  let weight = 1
+  let rawSum = 0
+  for (let index = 0; index < count; index += 1) {
+    if (index > 0) weight /= ratio
+    raw.push(weight)
+    rawSum += weight
+  }
+  return raw.map((value) =>
+    Math.max(1, Math.round((value / rawSum) * scale)),
+  )
+}
+
 function buildWinterRoulette() {
   const key = activeGame
   if (winterWheelCache.key === key && winterWheelCache.data) return winterWheelCache.data
   const catalog = [...SKINS]
-    .filter((skin) => Number(skin.price) > 0)
-    .sort((a, b) => a.price - b.price)
-  const eliteCatalog = catalog.filter(
-    (skin) => !WINTER_ELITE_EXCLUDED_ITEMS.has(String(skin.weapon || '')),
-  )
+    .filter(
+      (skin) =>
+        Number(skin.price) > 0 &&
+        !WINTER_WHEEL_EXCLUDED_ITEMS.has(String(skin.weapon || '')),
+    )
+    .sort((a, b) => a.price - b.price || String(a.id).localeCompare(String(b.id)))
   const used = new Set()
 
-  const pickAt = (source, quantile) => {
-    if (!source.length) return null
-    const index = Math.min(
-      source.length - 1,
-      Math.max(0, Math.round((source.length - 1) * quantile)),
-    )
-    for (let distance = 0; distance < source.length; distance += 1) {
-      const candidates =
-        distance === 0 ? [index] : [index + distance, index - distance]
-      for (const candidate of candidates) {
-        if (
-          candidate >= 0 &&
-          candidate < source.length &&
-          !used.has(source[candidate].id)
-        ) {
-          return source[candidate]
-        }
-      }
+  const pickNearest = (targetPrice) => {
+    if (!catalog.length) return null
+    let low = 0
+    let high = catalog.length
+    while (low < high) {
+      const mid = (low + high) >> 1
+      if (catalog[mid].price < targetPrice) low = mid + 1
+      else high = mid
     }
-    return source[index]
+    let left = low - 1
+    let right = low
+    while (true) {
+      while (left >= 0 && used.has(catalog[left].id)) left -= 1
+      while (right < catalog.length && used.has(catalog[right].id)) right += 1
+      if (left < 0 && right >= catalog.length) return null
+      if (left < 0) return catalog[right]
+      if (right >= catalog.length) return catalog[left]
+      const leftDistance = Math.abs(catalog[left].price - targetPrice)
+      const rightDistance = Math.abs(catalog[right].price - targetPrice)
+      return leftDistance <= rightDistance ? catalog[left] : catalog[right]
+    }
   }
 
-  const wheels = WINTER_WHEEL_DEFS.map((def, wheelIndex) => {
-    const source = def.elite ? eliteCatalog : catalog
+  const built = new Map()
+  const orderedDefs = [...WINTER_WHEEL_DEFS].sort((a, b) => b.cost - a.cost)
+  for (const def of orderedDefs) {
+    const budget = Math.max(1, def.cost * WINTER_SNOWFLAKE_VALUE_STEP)
+    const bands = def.elite ? WINTER_ELITE_WHEEL_BANDS : WINTER_WHEEL_BANDS
     const picked = []
-    for (let index = 0; index < 8; index += 1) {
-      const quantile = def.from + ((def.to - def.from) * index) / 7
-      const skin = pickAt(source, quantile)
+    for (const ratio of bands) {
+      const skin = pickNearest(budget * ratio)
       if (!skin || used.has(skin.id)) continue
       used.add(skin.id)
       picked.push(skin)
     }
     picked.sort((a, b) => a.price - b.price)
+    const prices = picked.map((skin) => Number(skin.price) || 0)
+    const weights = makeWinterWheelWeights(
+      prices,
+      budget * WINTER_WHEEL_TARGET_RTP,
+    )
     const palette = def.elite ? WINTER_ELITE_PALETTE : WINTER_WHEEL_PALETTE
-    const weights = def.elite ? WINTER_ELITE_WHEEL_WEIGHTS : WINTER_WHEEL_WEIGHTS
     const prizes = picked.map((skin, index) => ({
       id: `${def.id}-${index}`,
       type: 'skin',
@@ -2329,20 +2357,26 @@ function buildWinterRoulette() {
       price: skin.price,
       short: formatWheelShort(skin.price),
       color: palette[index % palette.length],
-      weight: weights[index] || weights[weights.length - 1],
+      weight: weights[index] || 1,
     }))
-    return {
+    built.set(def.id, {
       id: def.id,
       name: def.name,
       cost: def.cost,
       color: def.color,
       elite: Boolean(def.elite),
-      description: def.elite
-        ? 'элитное колесо · топ-скины'
-        : `${wheelIndex + 1} из 5 · призы-скины`,
       prizes,
-    }
-  })
+    })
+  }
+
+  const baseDefs = WINTER_WHEEL_DEFS.filter((def) => !def.elite)
+  const baseIndex = new Map(baseDefs.map((def, index) => [def.id, index]))
+  const wheels = WINTER_WHEEL_DEFS.map((def) => ({
+    ...built.get(def.id),
+    description: def.elite
+      ? 'элитное колесо · топ-скины'
+      : `${(baseIndex.get(def.id) ?? 0) + 1} из ${baseDefs.length} · призы-скины`,
+  }))
 
   const data = { wheels }
   winterWheelCache.key = key
@@ -2419,8 +2453,6 @@ const WINTER_SNOWFLAKE_RATES = {
   Extraordinary: 10,
   Contraband: 10,
 }
-
-const WINTER_SNOWFLAKE_VALUE_STEP = 15
 
 function winterSnowflakesForRarity(rarity) {
   return WINTER_SNOWFLAKE_RATES[rarity] || 1
