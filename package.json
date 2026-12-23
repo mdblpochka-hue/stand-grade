@@ -1,9 +1,9 @@
 {
-  "name": "stand-grade",
+  "name": "acedrop",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "STAND GRADE — прототип сайта открытия кейсов Standoff 2",
+  "description": "AceDrop — демо-сайт открытия кейсов Standoff 2 и CS2",
   "engines": {
     "node": ">=18.0.0"
   },

@@ -444,7 +444,7 @@ function makePool(weights, { maxPrice = Infinity } = {}) {
 /* ------------------------------------------------------------------ */
 
 /*
- * Прежние тематические кейсы STAND GRADE. Цены кейсов и их названия остались
+ * Прежние тематические кейсы AceDrop. Цены кейсов и их названия остались
  * как были; содержимое строится из реального каталога StandoffCraft по
  * взвешенному распределению вокруг цены кейса.
  */
@@ -1195,7 +1195,7 @@ const CS2_CASES = CS2_SKINS.length
       id: caseData.id,
       name: caseData.name,
       subtitle: caseData.subtitle,
-      kicker: CS2_CASE_KICKERS[caseData.category] || 'CS2 DROP',
+      kicker: CS2_CASE_KICKERS[caseData.category] || 'ACEDROP CS2',
       price: Math.max(0, Math.round(Number(caseData.priceCoins) || 0)),
       bonusCoins: Math.max(0, Math.round(Number(caseData.bonusCoins) || 0)),
       accent: caseData.accent || '#35ff87',
@@ -1773,7 +1773,7 @@ function loadCs2LocalState() {
 }
 
 const REMOTE_TABLE = 'stand_grade_state'
-// id = 1 — StandGrade, id = 2 — CS2 Drop. Одна таблица без второго DDL.
+// id = 1 — AceDrop Standoff 2, id = 2 — AceDrop CS2. Одна таблица без второго DDL.
 const REMOTE_ROW_STAND = 1
 const REMOTE_ROW_CS2 = 2
 
@@ -3403,7 +3403,7 @@ app.use(
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
-    service: 'stand-grade-demo',
+    service: 'acedrop-demo',
     persistence: dbPool ? 'postgres' : 'file',
     online: onlineCount(),
     time: new Date().toISOString(),
@@ -5154,7 +5154,7 @@ app.post('/api/logout', auth, (_req, res) => {
 /* ------------------------------------------------------------------ */
 
 /*
- * Полный паритет с StandGrade без дублирования API: запросы /api/cs2/*
+ * Полный паритет с режимом Standoff 2 без дублирования API: запросы /api/cs2/*
  * выполняются тем же обработчиком, что и /api/*, но с подменённым
  * состоянием, каталогом, кейсами и печатями CS2. Все обработчики
  * синхронные, поэтому подмена глобалов безопасна в рамках одного запроса.
@@ -5214,7 +5214,7 @@ ensureDay()
 saveState()
 
 app.listen(PORT, () => {
-  console.log(`STAND GRADE API: http://localhost:${PORT}`)
+  console.log(`ACEDROP API: http://localhost:${PORT}`)
   if (process.env.NODE_ENV !== 'production') {
     const demoNote = ENABLE_PLAYER_DEMO ? ` · player/${PLAYER_PASSWORD}` : ''
     const adminNote = ENABLE_ADMIN_ACCOUNT ? ` · admin/${ADMIN_PASSWORD}` : ''

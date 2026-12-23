@@ -39,8 +39,8 @@ const FAST_KEY = 'stand_grade_fast_anim'
 const SITE_MODE_KEY = 'stand_grade_site_mode'
 const CS2_CURRENCY_KEY = 'stand_grade_cs2_currency'
 const SITE_TITLES = {
-  stand: 'STAND GRADE — кейсы Standoff 2',
-  cs2: 'CS2 DROP — Counter-Strike 2 case arena',
+  stand: 'AceDrop — кейсы Standoff 2',
+  cs2: 'AceDrop — кейсы CS2',
 }
 
 let ACTIVE_GAME = 'stand'
@@ -867,6 +867,8 @@ function WeaponArt({ skin, className = '' }) {
 /* ------------------------------------------------------------------ */
 
 function LogoMark({ size = 38, className = '' }) {
+  const rawId = useId()
+  const gradientId = `lm-${rawId.replace(/[^a-zA-Z0-9]/g, '')}`
   return (
     <svg
       width={size}
@@ -876,32 +878,22 @@ function LogoMark({ size = 38, className = '' }) {
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id={`lm-${size}`} x1="8" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#ccff33" />
-          <stop offset=".52" stopColor="#35ff87" />
-          <stop offset="1" stopColor="#0d8a4a" />
+        <linearGradient id={gradientId} x1="8" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#d6ff4a" />
+          <stop offset=".48" stopColor="#35ff87" />
+          <stop offset="1" stopColor="#0fbf6a" />
         </linearGradient>
       </defs>
       <path
-        d="M24 2.5 42.5 13v22L24 45.5 5.5 35V13L24 2.5Z"
-        fill="#0a120c"
-        stroke={`url(#lm-${size})`}
-        strokeWidth="2"
-      />
-      <path
-        d="M16 16h16L23 24l9 8H16"
-        fill="none"
-        stroke={`url(#lm-${size})`}
-        strokeWidth="3.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        d="M24 4.5 44.5 42.5H35.1L31.7 35.6H16.3L12.9 42.5H3.5L24 4.5ZM24 14.8C20.9 18.9 17.9 22.1 17.9 25.8 17.9 29.3 20.5 31.8 24 31.8 27.5 31.8 30.1 29.3 30.1 25.8 30.1 22.1 27.1 18.9 24 14.8Z"
+        fill={`url(#${gradientId})`}
+        fillRule="evenodd"
       />
     </svg>
   )
 }
 
-function Logo({ compact = false, className = '', game = 'stand' }) {
-  const isCs2 = game === 'cs2'
+function Logo({ compact = false, className = '' }) {
   return (
     <div className={cx('flex items-center gap-2.5', className)}>
       <div className="relative shrink-0">
@@ -921,19 +913,11 @@ function Logo({ compact = false, className = '', game = 'stand' }) {
       </div>
       <div className="leading-none">
         <div className="font-display text-[13px] font-extrabold tracking-[-0.03em] text-white sm:text-[15px]">
-          {isCs2 ? (
-            <>
-              CS2 <span className="text-[#35ff87]">DROP</span>
-            </>
-          ) : (
-            <>
-              STAND <span className="text-[#35ff87]">GRADE</span>
-            </>
-          )}
+          ACE<span className="text-[#35ff87]">DROP</span>
         </div>
         {!compact && (
-          <div className="mt-1.5 text-[7px] font-bold uppercase tracking-[0.3em] text-white/30 sm:text-[8px]">
-            {isCs2 ? 'Counter-Strike 2 case arena' : 'Standoff 2 case arena'}
+          <div className="mt-1.5 text-[7px] font-bold uppercase tracking-[0.24em] text-white/30 sm:text-[8px]">
+            Standoff 2 · CS2 case arena
           </div>
         )}
       </div>
@@ -954,7 +938,7 @@ function GameSwitch({ game = 'stand', onSwitch, compact = false }) {
             : 'text-white/35 hover:text-white/70',
         )}
       >
-        {compact ? 'SG' : 'StandGrade'}
+        {compact ? 'S2' : 'Standoff 2'}
       </button>
       <button
         type="button"
@@ -966,7 +950,7 @@ function GameSwitch({ game = 'stand', onSwitch, compact = false }) {
             : 'text-white/35 hover:text-white/70',
         )}
       >
-        {compact ? 'CS2' : 'CS2 Drop'}
+        CS2
       </button>
     </div>
   )
@@ -1140,7 +1124,7 @@ function CaseCrate({ accent = THEME.accent, skin, className = '' }) {
           fill={accent}
           opacity=".82"
         >
-          {ACTIVE_GAME === 'cs2' ? 'CS2' : 'SG'}
+          AD
         </text>
         <path d="M86 46 129 28 182 50" fill="none" stroke="#fff" strokeOpacity=".13" strokeWidth="1.5" />
       </svg>
@@ -1283,13 +1267,13 @@ function Header({
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             className="shrink-0 text-left"
-            aria-label={game === 'cs2' ? 'CS2 DROP — наверх' : 'STAND GRADE — наверх'}
+            aria-label="AceDrop — наверх"
           >
             <div className="hidden sm:block">
-              <Logo game={game} />
+              <Logo />
             </div>
             <div className="sm:hidden">
-              <Logo compact game={game} />
+              <Logo compact />
             </div>
           </button>
           <div className="hidden md:block 2xl:hidden">
@@ -1553,7 +1537,7 @@ function Header({
                   className="mt-1 flex w-full items-center gap-2 rounded-lg border border-acid/15 bg-acid/[0.06] px-3 py-2.5 text-left text-[12px] font-bold text-acid transition hover:border-acid/35 hover:bg-acid/[0.1]"
                 >
                   <Icon name="bolt" size={14} />
-                  {game === 'cs2' ? 'В StandGrade' : 'CS2 Drop · скины CS2'}
+                  {game === 'cs2' ? 'В Standoff 2' : 'CS2 · скины CS2'}
                 </button>
                 <button
                   type="button"
@@ -1636,7 +1620,7 @@ function Header({
               )}
             >
               <Icon name="shield" size={11} />
-              StandGrade
+              Standoff 2
             </button>
             <button
               type="button"
@@ -1650,7 +1634,7 @@ function Header({
               )}
             >
               <Icon name="bolt" size={11} />
-              CS2 Drop
+              CS2
             </button>
           </div>
         </div>
@@ -2265,7 +2249,7 @@ function GlyphCardBack({ deck, className = '' }) {
           {deck?.kicker || 'GLYPH'}
         </div>
         <div className="mt-1 text-[7px] font-black uppercase tracking-[0.24em] text-white/25">
-          {ACTIVE_GAME === 'cs2' ? 'CS2 Drop · Glyph Card' : 'Stand Grade · Glyph Card'}
+          AceDrop · Glyph Card
         </div>
         <div className="mt-4 flex items-center gap-1.5">
           {[0, 1, 2, 3, 4].map((dot) => (
@@ -2278,7 +2262,7 @@ function GlyphCardBack({ deck, className = '' }) {
         </div>
       </div>
       <span className="absolute left-3 top-3 font-mono text-[7px] font-black tracking-[0.18em] text-white/25">
-        {ACTIVE_GAME === 'cs2' ? 'CS2' : 'SG'}
+        AD
       </span>
       <span className="absolute bottom-3 right-3 font-mono text-[7px] font-black tracking-[0.18em] text-white/20">
         18+
@@ -6231,7 +6215,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
             <div className="flex flex-wrap items-center gap-2">
               <span className="live-dot h-1.5 w-1.5 rounded-full bg-acid" />
               <span className="text-[9px] font-black uppercase tracking-[0.24em] text-acid/80">
-                {ACTIVE_GAME === 'cs2' ? 'CS2 Drop · Upgrade Arena' : 'Stand Grade · Upgrade Arena'}
+                AceDrop · Upgrade Arena
               </span>
               <span className="rounded-full border border-lime/20 bg-lime/[0.07] px-2 py-0.5 text-[7px] font-black uppercase tracking-[0.14em] text-lime">
                 дом-эдж 10%
@@ -6246,7 +6230,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
               АПГРЕЙД <span className="text-gradient">СКИНОВ</span>
             </h2>
             <p className="mt-2 hidden max-w-2xl text-[11px] leading-relaxed text-white/40 sm:block sm:text-[12px]">
-              Главная арена {ACTIVE_GAME === 'cs2' ? 'CS2 DROP' : 'STAND GRADE'}: объединяй до {UPGRADE_MAX_ITEMS} скинов и меняй их на более
+              Главная арена AceDrop: объединяй до {UPGRADE_MAX_ITEMS} скинов и меняй их на более
               дорогой предмет, запускай колесо шанса и забирай профит. Расчёт фиксируется на сервере и не
               подменяется клиентом.
             </p>
@@ -7058,7 +7042,7 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
               <span>
                 Можно объединить до 7 предметов. При успехе они заменяются целью, при неудаче сгорают, но
                 5–10% их суммарной стоимости возвращается на баланс. Доплата списывается в любом случае.
-                Итоговый шанс и результат генерируются на бэкенде STAND GRADE.
+                Итоговый шанс и результат генерируются на бэкенде AceDrop.
               </span>
             </div>
           </div>
@@ -7562,7 +7546,7 @@ function Footer({ onHistory, onNavigate, onStore }) {
     <footer className="mt-16 border-t border-white/[0.06] pb-28 pt-8 lg:pb-10">
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <Logo game={ACTIVE_GAME} />
+          <Logo />
           <p className="mt-3 max-w-sm text-[9px] leading-relaxed text-white/25">
             {ACTIVE_GAME === 'cs2'
               ? 'Демонстрационный CS2-раздел. Виртуальные КС коины и скины не имеют реальной стоимости. Реальные платежи и вывод предметов отключены. Цены, названия и изображения — публичные данные LisSkins и Steam CDN.'
@@ -7594,7 +7578,7 @@ function Footer({ onHistory, onNavigate, onStore }) {
         </div>
       </div>
       <div className="mt-8 flex flex-col gap-2 border-t border-white/[0.05] pt-4 text-[8px] uppercase tracking-[0.12em] text-white/18 sm:flex-row sm:justify-between">
-        <span>© {new Date().getFullYear()} {ACTIVE_GAME === 'cs2' ? 'CS2 DROP' : 'STAND GRADE'} — demo build</span>
+        <span>© {new Date().getFullYear()} AceDrop — demo build</span>
         <span>
           {ACTIVE_GAME === 'cs2'
             ? 'Counter-Strike 2 · все права принадлежат Valve Corporation'
@@ -7652,8 +7636,7 @@ function ToastStack({ toasts, onDismiss }) {
   )
 }
 
-function BootScreen({ game = 'stand' }) {
-  const isCs2 = game === 'cs2'
+function BootScreen() {
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-ink px-6">
       <div className="absolute inset-0 bg-grid-faint opacity-30" />
@@ -7663,22 +7646,12 @@ function BootScreen({ game = 'stand' }) {
           <div className="absolute inset-0 rounded-2xl bg-acid/25 blur-2xl" />
           <LogoMark size={66} className="relative" />
         </div>
-        <div className="mt-5 font-display text-[16px] font-black tracking-[-0.03em] text-white">
-          {isCs2 ? (
-            <>
-              CS2 <span className="text-[#35ff87]">DROP</span>
-            </>
-          ) : (
-            <>
-              STAND <span className="text-[#35ff87]">GRADE</span>
-            </>
-          )}
+        <div className="mt-5 font-display text-[18px] font-black tracking-[-0.03em] text-white">
+          ACE<span className="text-[#35ff87]">DROP</span>
         </div>
-        {isCs2 && (
-          <div className="mt-1.5 text-[8px] font-bold uppercase tracking-[0.28em] text-white/25">
-            Counter-Strike 2 case arena
-          </div>
-        )}
+        <div className="mt-1.5 text-[8px] font-bold uppercase tracking-[0.28em] text-white/25">
+          Standoff 2 · CS2 case arena
+        </div>
         <div className="mt-4 flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.18em] text-white/30">
           <span className="spin-ring h-3.5 w-3.5 rounded-full border-2 border-acid/20 border-t-acid" />
           Подключаемся к серверу
@@ -7779,12 +7752,12 @@ function LoginScreen({ onLogin, onRegister, notice }) {
 
           <h1 className="mt-12 max-w-[620px] font-display text-[58px] font-black leading-[0.93] tracking-[-0.07em] text-white xl:text-[74px]">
             Твой дроп.
-            <span className="block text-gradient text-shadow-glow">Твой STAND.</span>
-            <span className="block text-white/22">Твой GRADE.</span>
+            <span className="block text-gradient text-shadow-glow">Твой апгрейд.</span>
+            <span className="block text-white/22">Твой AceDrop.</span>
           </h1>
           <p className="mt-6 max-w-lg text-[13px] leading-relaxed text-white/39">
-            Кейсы Standoff 2, апгрейд, магазин и полноценный инвентарь. Всё в одном неоново-зелёном
-            демо-проекте.
+            Кейсы Standoff 2 и CS2, апгрейд, глифы, магазин и полноценный инвентарь. Всё в одном
+            неоново-зелёном демо-проекте.
           </p>
 
           <div className="mt-8 grid max-w-[380px] grid-cols-2 gap-2">
@@ -11006,7 +10979,7 @@ function WithdrawModal({ skin, onClose }) {
             Вывод недоступен
           </h2>
           <p className="mt-2 text-[11px] leading-relaxed text-white/42">
-            В демо-режиме STAND GRADE вывод предметов в игру отключен.
+            В демо-режиме AceDrop вывод предметов в игру отключен.
           </p>
 
           <div className="mt-4 flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.025] p-2.5">
@@ -11913,7 +11886,7 @@ export default function App() {
     handleLogout()
   }
 
-  if (booting) return <BootScreen game={displayGame} />
+  if (booting) return <BootScreen />
 
   if (!token || !status) {
     return (
