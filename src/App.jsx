@@ -955,17 +955,6 @@ function Logo({ compact = false, className = '', game = 'stand' }) {
       <div className="relative shrink-0">
         <div className="logo-glow absolute inset-0 rounded-full bg-acid/20 blur-lg" />
         <LogoMark size={compact ? 40 : 44} game={game} className="relative" />
-        <svg className="winter-santa-hat" viewBox="0 0 32 28" aria-hidden="true">
-          <path
-            d="M3 20C5 11 11 4 20 3c5-.6 9 2 9 6 0 3-2 5-5 5-2 0-3.5-1.4-3.5-3 0-1.4 1.1-2.4 2.4-2.4 1.2 0 2 .8 2 1.8"
-            fill="#d92d3a"
-            stroke="#9e1728"
-            strokeWidth="1"
-            strokeLinejoin="round"
-          />
-          <rect x="1.5" y="18" width="23" height="7" rx="3.5" fill="#f4f9ff" />
-          <circle cx="27" cy="23.5" r="3.6" fill="#f4f9ff" />
-        </svg>
       </div>
       <div className="leading-none">
         <div className="font-display text-[13px] font-extrabold tracking-[-0.03em] text-white sm:text-[15px]">
