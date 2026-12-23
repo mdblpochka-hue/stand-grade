@@ -2420,7 +2420,7 @@ const WINTER_SNOWFLAKE_RATES = {
   Contraband: 10,
 }
 
-const WINTER_SNOWFLAKE_VALUE_STEP = 1000
+const WINTER_SNOWFLAKE_VALUE_STEP = 15
 
 function winterSnowflakesForRarity(rarity) {
   return WINTER_SNOWFLAKE_RATES[rarity] || 1
