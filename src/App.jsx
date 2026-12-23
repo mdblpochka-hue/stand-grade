@@ -866,39 +866,91 @@ function WeaponArt({ skin, className = '' }) {
 /*  Small shared UI                                                    */
 /* ------------------------------------------------------------------ */
 
-function LogoMark({ size = 38, className = '' }) {
-  const rawId = useId()
-  const gradientId = `lm-${rawId.replace(/[^a-zA-Z0-9]/g, '')}`
+const LOGO_SKINS = {
+  stand: {
+    name: 'AKR Carbon',
+    image: '/brand/akr-carbon.png',
+  },
+  cs2: {
+    name: 'AK-47 | Redline',
+    image: '/brand/ak47-redline.png',
+  },
+}
+
+const LOGO_ARROWS = [
+  { id: 'b1', x: 2, y: 18, scale: 0.5, rotate: -18, opacity: 0.34, fill: '#35ff87' },
+  { id: 'b2', x: 47, y: 8, scale: 0.4, rotate: 18, opacity: 0.26, fill: '#35ff87' },
+  { id: 'b3', x: 48, y: 38, scale: 0.5, rotate: 14, opacity: 0.4, fill: '#35ff87' },
+  { id: 'b4', x: 3, y: 43, scale: 0.34, rotate: -12, opacity: 0.24, fill: '#d6ff4a' },
+  { id: 'f1', x: 38, y: 1, scale: 0.36, rotate: 8, opacity: 0.95, fill: '#d6ff4a' },
+  { id: 'f2', x: 10, y: 37, scale: 0.46, rotate: -10, opacity: 0.86, fill: '#35ff87' },
+  { id: 'f3', x: 24, y: 49, scale: 0.34, rotate: 6, opacity: 0.66, fill: '#8dffb4' },
+  { id: 'f4', x: 48, y: 25, scale: 0.28, rotate: 16, opacity: 0.72, fill: '#d6ff4a' },
+]
+
+function LogoArrow({ arrow }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      className={className}
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id={gradientId} x1="8" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#d6ff4a" />
-          <stop offset=".48" stopColor="#35ff87" />
-          <stop offset="1" stopColor="#0fbf6a" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M24 4.5 44.5 42.5H35.1L31.7 35.6H16.3L12.9 42.5H3.5L24 4.5ZM24 14.8C20.9 18.9 17.9 22.1 17.9 25.8 17.9 29.3 20.5 31.8 24 31.8 27.5 31.8 30.1 29.3 30.1 25.8 30.1 22.1 27.1 18.9 24 14.8Z"
-        fill={`url(#${gradientId})`}
-        fillRule="evenodd"
-      />
-    </svg>
+    <path
+      d="M12 1.5 21.5 11.5H15.2V22.5H8.8V11.5H2.5L12 1.5Z"
+      fill={arrow.fill}
+      opacity={arrow.opacity}
+      transform={`translate(${arrow.x} ${arrow.y}) scale(${arrow.scale}) rotate(${arrow.rotate} 12 12)`}
+    />
   )
 }
 
-function Logo({ compact = false, className = '' }) {
+function LogoMark({ size = 44, className = '', game = 'stand' }) {
+  const skin = LOGO_SKINS[game === 'cs2' ? 'cs2' : 'stand']
+  const sources = useMemo(() => [skin.image, skin.fallback].filter(Boolean), [skin])
+  const [sourceIndex, setSourceIndex] = useState(0)
+
+  useEffect(() => {
+    setSourceIndex(0)
+  }, [skin])
+
+  const imageSrc = sources[Math.min(sourceIndex, sources.length - 1)]
+  const imageOk = sourceIndex < sources.length
+
+  return (
+    <div
+      className={cx(
+        'relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#35ff87]/35 bg-black shadow-[inset_0_0_0_1px_rgba(255,255,255,.05),0_0_18px_rgba(53,255,135,.22)]',
+        className,
+      )}
+      style={{ width: size, height: size }}
+    >
+      <div className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_50%_45%,rgba(53,255,135,.22)_0%,rgba(5,10,7,0)_66%)]" />
+      <svg viewBox="0 0 64 64" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+        {LOGO_ARROWS.slice(0, 4).map((arrow) => (
+          <LogoArrow key={arrow.id} arrow={arrow} />
+        ))}
+      </svg>
+      {imageOk ? (
+        <img
+          src={imageSrc}
+          alt={skin.name}
+          draggable="false"
+          onError={() => setSourceIndex((index) => index + 1)}
+          className="pointer-events-none relative z-10 h-auto w-[90%] max-w-none -rotate-[18deg] object-contain brightness-[1.15] drop-shadow-[0_5px_8px_rgba(0,0,0,.85)]"
+        />
+      ) : (
+        <span className="relative z-10 font-display text-[10px] font-black text-[#35ff87]">AD</span>
+      )}
+      <svg viewBox="0 0 64 64" className="pointer-events-none absolute inset-0 z-20 h-full w-full" aria-hidden="true">
+        {LOGO_ARROWS.slice(4).map((arrow) => (
+          <LogoArrow key={arrow.id} arrow={arrow} />
+        ))}
+      </svg>
+    </div>
+  )
+}
+
+function Logo({ compact = false, className = '', game = 'stand' }) {
   return (
     <div className={cx('flex items-center gap-2.5', className)}>
       <div className="relative shrink-0">
-        <div className="logo-glow absolute inset-0 rounded-xl bg-acid/20 blur-lg" />
-        <LogoMark size={compact ? 33 : 38} className="relative" />
+        <div className="logo-glow absolute inset-0 rounded-full bg-acid/20 blur-lg" />
+        <LogoMark size={compact ? 40 : 44} game={game} className="relative" />
         <svg className="winter-santa-hat" viewBox="0 0 32 28" aria-hidden="true">
           <path
             d="M3 20C5 11 11 4 20 3c5-.6 9 2 9 6 0 3-2 5-5 5-2 0-3.5-1.4-3.5-3 0-1.4 1.1-2.4 2.4-2.4 1.2 0 2 .8 2 1.8"
@@ -1270,10 +1322,10 @@ function Header({
             aria-label="AceDrop — наверх"
           >
             <div className="hidden sm:block">
-              <Logo />
+              <Logo game={game} />
             </div>
             <div className="sm:hidden">
-              <Logo compact />
+              <Logo compact game={game} />
             </div>
           </button>
           <div className="hidden md:block 2xl:hidden">
@@ -7546,7 +7598,7 @@ function Footer({ onHistory, onNavigate, onStore }) {
     <footer className="mt-16 border-t border-white/[0.06] pb-28 pt-8 lg:pb-10">
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <Logo />
+          <Logo game={ACTIVE_GAME} />
           <p className="mt-3 max-w-sm text-[9px] leading-relaxed text-white/25">
             {ACTIVE_GAME === 'cs2'
               ? 'Демонстрационный CS2-раздел. Виртуальные КС коины и скины не имеют реальной стоимости. Реальные платежи и вывод предметов отключены. Цены, названия и изображения — публичные данные LisSkins и Steam CDN.'
@@ -7636,7 +7688,7 @@ function ToastStack({ toasts, onDismiss }) {
   )
 }
 
-function BootScreen() {
+function BootScreen({ game = 'stand' }) {
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-ink px-6">
       <div className="absolute inset-0 bg-grid-faint opacity-30" />
@@ -7644,7 +7696,7 @@ function BootScreen() {
       <div className="relative flex flex-col items-center">
         <div className="relative">
           <div className="absolute inset-0 rounded-2xl bg-acid/25 blur-2xl" />
-          <LogoMark size={66} className="relative" />
+          <LogoMark size={84} game={game} className="relative" />
         </div>
         <div className="mt-5 font-display text-[18px] font-black tracking-[-0.03em] text-white">
           ACE<span className="text-[#35ff87]">DROP</span>
@@ -7810,7 +7862,7 @@ function LoginScreen({ onLogin, onRegister, notice }) {
             <div className="relative">
               <div className="flex items-center gap-3">
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-acid/20 bg-acid/[0.07]">
-                  <LogoMark size={30} />
+                  <LogoMark size={34} />
                 </div>
                 <div>
                   <div className="text-[9px] font-black uppercase tracking-[0.18em] text-acid/65">Account access</div>
@@ -11508,6 +11560,13 @@ export default function App() {
       /* localStorage may be unavailable */
     }
     document.title = SITE_TITLES[displayGame] || SITE_TITLES.stand
+    const favicon = document.getElementById('app-favicon')
+    if (favicon) {
+      favicon.setAttribute(
+        'href',
+        displayGame === 'cs2' ? '/favicon-cs2.png' : '/favicon-stand.png',
+      )
+    }
     document.body.classList.toggle('cs2-mode', displayGame === 'cs2')
     return () => document.body.classList.remove('cs2-mode')
   }, [siteMode, cs2Currency, displayGame])
@@ -11886,7 +11945,7 @@ export default function App() {
     handleLogout()
   }
 
-  if (booting) return <BootScreen />
+  if (booting) return <BootScreen game={displayGame} />
 
   if (!token || !status) {
     return (
