@@ -878,14 +878,14 @@ const LOGO_SKINS = {
 }
 
 const LOGO_ARROWS = [
-  { id: 'b1', x: 2, y: 18, scale: 0.5, rotate: -18, opacity: 0.34, fill: '#35ff87' },
-  { id: 'b2', x: 47, y: 8, scale: 0.4, rotate: 18, opacity: 0.26, fill: '#35ff87' },
-  { id: 'b3', x: 48, y: 38, scale: 0.5, rotate: 14, opacity: 0.4, fill: '#35ff87' },
-  { id: 'b4', x: 3, y: 43, scale: 0.34, rotate: -12, opacity: 0.24, fill: '#d6ff4a' },
-  { id: 'f1', x: 38, y: 1, scale: 0.36, rotate: 8, opacity: 0.95, fill: '#d6ff4a' },
-  { id: 'f2', x: 10, y: 37, scale: 0.46, rotate: -10, opacity: 0.86, fill: '#35ff87' },
-  { id: 'f3', x: 24, y: 49, scale: 0.34, rotate: 6, opacity: 0.66, fill: '#8dffb4' },
-  { id: 'f4', x: 48, y: 25, scale: 0.28, rotate: 16, opacity: 0.72, fill: '#d6ff4a' },
+  { id: 'b1', x: 2, y: 15, scale: 0.42, rotate: -18, opacity: 0.34, fill: '#35ff87' },
+  { id: 'b2', x: 48, y: 8, scale: 0.36, rotate: 16, opacity: 0.28, fill: '#35ff87' },
+  { id: 'b3', x: 48, y: 40, scale: 0.42, rotate: 14, opacity: 0.42, fill: '#35ff87' },
+  { id: 'b4', x: 3, y: 45, scale: 0.3, rotate: -12, opacity: 0.24, fill: '#d6ff4a' },
+  { id: 'f1', x: 17, y: 0, scale: 0.38, rotate: -7, opacity: 0.94, fill: '#d6ff4a' },
+  { id: 'f2', x: 36, y: 0, scale: 0.32, rotate: 9, opacity: 0.7, fill: '#35ff87' },
+  { id: 'f3', x: 9, y: 38, scale: 0.46, rotate: -11, opacity: 0.88, fill: '#d6ff4a' },
+  { id: 'f4', x: 25, y: 48, scale: 0.35, rotate: 5, opacity: 0.74, fill: '#8dffb4' },
 ]
 
 function LogoArrow({ arrow }) {
@@ -931,7 +931,7 @@ function LogoMark({ size = 44, className = '', game = 'stand' }) {
           alt={skin.name}
           draggable="false"
           onError={() => setSourceIndex((index) => index + 1)}
-          className="pointer-events-none relative z-10 h-auto w-[90%] max-w-none -rotate-[18deg] object-contain brightness-[1.15] drop-shadow-[0_5px_8px_rgba(0,0,0,.85)]"
+          className="logo-gun pointer-events-none relative z-10 h-auto w-[90%] max-w-none -rotate-[18deg] object-contain"
         />
       ) : (
         <span className="relative z-10 font-display text-[10px] font-black text-[#35ff87]">AD</span>
