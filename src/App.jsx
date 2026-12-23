@@ -4961,7 +4961,7 @@ function WinterEventBar({ event, user, onNavigate, onOpenEvent }) {
             className="flex items-center gap-1 rounded-lg border border-[#ffcf4d]/35 bg-[#ffcf4d]/12 px-2.5 py-1 text-[8px] font-black uppercase tracking-[0.1em] text-[#ffe6a3] transition hover:bg-[#ffcf4d]/20"
           >
             <Icon name="snowflake" size={10} />
-            Снежинки: {snowflakes}
+            Снежинки: {formatSnowCost(snowflakes)}
           </button>
           <button
             type="button"
@@ -5077,7 +5077,7 @@ function WinterEventModal({
   function roulettePrizeLabel(prize) {
     if (!prize) return ''
     if (prize.type === 'gold') return `+${formatPrice(prize.amount)}`
-    if (prize.type === 'snowflakes') return `+${prize.amount} ❄`
+    if (prize.type === 'snowflakes') return `+${formatSnowCost(prize.amount)} ❄`
     if (prize.type === 'case') return `Кейс «${prize.caseName || 'Зимний'}»`
     if (prize.type === 'skin') {
       return `${prize.name}${prize.price ? ` · ${formatPrice(prize.price)}` : ''}`
@@ -5243,9 +5243,9 @@ function WinterEventModal({
         </div>
 
         <p className="mt-3 text-[10px] leading-relaxed text-white/40">
-          Открывай кейсы и получай снежинки — чем реже дроп, тем больше снежинок. Победы в апгрейдах
-          и донат тоже приносят снежинки. Крути снежную рулетку бесконечно или забирай награды за
-          прогресс.
+          Открывай кейсы и получай снежинки: за редкость и ещё 1 ❄ за каждые 1 000 стоимости дропа.
+          Победы в апгрейдах тоже приносят снежинки пропорционально цене цели, а донат — 1 ❄ за
+          каждые 50 пополнения. Крути снежную рулетку бесконечно или забирай награды за прогресс.
         </p>
 
         <div className="mt-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4">
@@ -5255,12 +5255,12 @@ function WinterEventModal({
                 Снежинок в наличии
               </div>
               <div className="mt-1 flex items-center gap-2 font-display text-[34px] font-black leading-none tracking-[-0.04em] text-white">
-                {snowBalance}
+                {formatSnowCost(snowBalance)}
                 <span className="text-[#ffcf4d]">❄</span>
               </div>
             </div>
             <div className="text-right text-[8px] font-semibold leading-relaxed text-white/30">
-              Собрано всего: {snowTotal} ❄
+              Собрано всего: {formatSnowCost(snowTotal)} ❄
               <br />
               {nextReward
                 ? `Следующая награда на ${nextReward.threshold} ❄`
@@ -7021,7 +7021,9 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                           : `${result.baseSkin?.name || 'Предмет'} сгорел`}{' '}
                       · шанс {result.chance.toFixed(2)}%
                       {result.boost > 0 ? ` · доплата ${formatPrice(result.boost)}` : ''}
-                      {result.snowflakesEarned > 0 ? ` · ❄ +${result.snowflakesEarned}` : ''}
+                      {result.snowflakesEarned > 0
+                        ? ` · ❄ +${formatSnowCost(result.snowflakesEarned)}`
+                        : ''}
                     </div>
                   </div>
                   <span
@@ -9082,8 +9084,11 @@ function CaseModal({
                         </span>
                       )}
                       {snowEarned > 0 && (
-                        <span className="rounded-md border border-[#bfe9ff]/25 bg-[#bfe9ff]/[0.08] px-2 py-1 text-[8px] font-black uppercase tracking-[0.06em] text-[#d8f4ff]">
-                          ❄ +{snowEarned}
+                        <span
+                          title="За редкость и 1 ❄ за каждые 1 000 стоимости дропа"
+                          className="rounded-md border border-[#bfe9ff]/25 bg-[#bfe9ff]/[0.08] px-2 py-1 text-[8px] font-black uppercase tracking-[0.06em] text-[#d8f4ff]"
+                        >
+                          ❄ +{formatSnowCost(snowEarned)}
                         </span>
                       )}
                       {caseData.bonusCoins > 0 && (

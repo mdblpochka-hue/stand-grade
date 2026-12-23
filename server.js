@@ -2420,8 +2420,19 @@ const WINTER_SNOWFLAKE_RATES = {
   Contraband: 10,
 }
 
+const WINTER_SNOWFLAKE_VALUE_STEP = 1000
+
 function winterSnowflakesForRarity(rarity) {
   return WINTER_SNOWFLAKE_RATES[rarity] || 1
+}
+
+function winterSnowflakesForValue(value) {
+  const price = Math.max(0, Number(value) || 0)
+  return Math.floor(price / WINTER_SNOWFLAKE_VALUE_STEP)
+}
+
+function winterSnowflakesForDrop(skin) {
+  return winterSnowflakesForRarity(skin?.rarity) + winterSnowflakesForValue(skin?.price)
 }
 
 function ensureWinterEvent(user) {
@@ -3653,7 +3664,7 @@ app.post('/api/open-case', auth, (req, res) => {
   const snowflakesEarned = awardWinterSnowflakes(
     user,
     openings.reduce(
-      (sum, opening) => sum + winterSnowflakesForRarity(opening.winner.rarity),
+      (sum, opening) => sum + winterSnowflakesForDrop(opening.winner),
       0,
     ),
   )
@@ -3927,6 +3938,7 @@ app.post('/api/glyph/upgrade', auth, (req, res) => {
   const results = []
   let wins = 0
   let losses = 0
+  let snowflakeGain = 0
   let guaranteedLeft = Math.max(
     0,
     Math.trunc(Number(user.guaranteedUpgrades) || 0),
@@ -3964,6 +3976,7 @@ app.post('/api/glyph/upgrade', auth, (req, res) => {
         compensation: 0,
       })
       wins += 1
+      snowflakeGain += 2 + winterSnowflakesForValue(targetSkin.price)
     } else {
       drop.failed = true
       drop.failedAt = new Date().toISOString()
@@ -3991,7 +4004,7 @@ app.post('/api/glyph/upgrade', auth, (req, res) => {
   // чтобы клиент сразу вернулся к выбору количества для новой печати.
   if (!session.drops.some((drop) => !drop.failed)) user.glyphDrop = null
 
-  const snowflakesEarned = awardWinterSnowflakes(user, wins * 2)
+  const snowflakesEarned = awardWinterSnowflakes(user, snowflakeGain)
   saveState()
 
   const remaining = session.drops.filter((drop) => !drop.failed).length
@@ -4040,6 +4053,7 @@ app.post('/api/upgrade-many', auth, (req, res) => {
   const results = []
   let wins = 0
   let losses = 0
+  let snowflakeGain = 0
   let guaranteedLeft = Math.max(
     0,
     Math.trunc(Number(user.guaranteedUpgrades) || 0),
@@ -4076,6 +4090,7 @@ app.post('/api/upgrade-many', auth, (req, res) => {
         targetValue: roundGold(targetValue),
       })
       wins += 1
+      snowflakeGain += 2 + winterSnowflakesForValue(targetSkin.price)
     } else {
       results.push({
         instanceId: entry.instanceId,
@@ -4091,7 +4106,7 @@ app.post('/api/upgrade-many', auth, (req, res) => {
     }
   }
   user.guaranteedUpgrades = Math.max(0, guaranteedLeft)
-  const snowflakesEarned = awardWinterSnowflakes(user, wins * 2)
+  const snowflakesEarned = awardWinterSnowflakes(user, snowflakeGain)
 
   saveState()
 
@@ -4845,7 +4860,9 @@ app.post('/api/upgrade', auth, (req, res) => {
       ? roundGold(targetSkin.price - baseTotal - boost)
       : -roundGold(baseTotal + boost - compensation),
   })
-  const snowflakesEarned = won ? awardWinterSnowflakes(user, 3) : 0
+  const snowflakesEarned = won
+    ? awardWinterSnowflakes(user, 3 + winterSnowflakesForValue(targetSkin.price))
+    : 0
   saveState()
 
   res.json({
