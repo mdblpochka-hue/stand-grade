@@ -878,14 +878,18 @@ const LOGO_SKINS = {
 }
 
 const LOGO_ARROWS = [
-  { id: 'b1', x: 2, y: 15, scale: 0.42, rotate: -18, opacity: 0.34, fill: '#35ff87' },
-  { id: 'b2', x: 48, y: 8, scale: 0.36, rotate: 16, opacity: 0.28, fill: '#35ff87' },
-  { id: 'b3', x: 48, y: 40, scale: 0.42, rotate: 14, opacity: 0.42, fill: '#35ff87' },
-  { id: 'b4', x: 3, y: 45, scale: 0.3, rotate: -12, opacity: 0.24, fill: '#d6ff4a' },
-  { id: 'f1', x: 17, y: 0, scale: 0.38, rotate: -7, opacity: 0.94, fill: '#d6ff4a' },
-  { id: 'f2', x: 36, y: 0, scale: 0.32, rotate: 9, opacity: 0.7, fill: '#35ff87' },
-  { id: 'f3', x: 9, y: 38, scale: 0.46, rotate: -11, opacity: 0.88, fill: '#d6ff4a' },
-  { id: 'f4', x: 25, y: 48, scale: 0.35, rotate: 5, opacity: 0.74, fill: '#8dffb4' },
+  { id: 't1', layer: 'back', x: 3, y: 12, scale: 0.36, rotate: -22, opacity: 0.46, fill: '#35ff87' },
+  { id: 't2', layer: 'front', x: 14, y: 3, scale: 0.34, rotate: -12, opacity: 0.82, fill: '#d6ff4a' },
+  { id: 't3', layer: 'front', x: 25, y: 0, scale: 0.28, rotate: -3, opacity: 0.95, fill: '#d6ff4a' },
+  { id: 't4', layer: 'front', x: 36, y: 0, scale: 0.3, rotate: 8, opacity: 0.68, fill: '#35ff87' },
+  { id: 't5', layer: 'back', x: 47, y: 6, scale: 0.34, rotate: 17, opacity: 0.36, fill: '#35ff87' },
+  { id: 't6', layer: 'front', x: 54, y: 17, scale: 0.24, rotate: 24, opacity: 0.48, fill: '#8dffb4' },
+  { id: 'b1', layer: 'back', x: 2, y: 34, scale: 0.28, rotate: -20, opacity: 0.42, fill: '#35ff87' },
+  { id: 'b2', layer: 'front', x: 8, y: 42, scale: 0.4, rotate: -12, opacity: 0.86, fill: '#d6ff4a' },
+  { id: 'b3', layer: 'front', x: 19, y: 49, scale: 0.32, rotate: -5, opacity: 0.62, fill: '#35ff87' },
+  { id: 'b4', layer: 'front', x: 30, y: 51, scale: 0.3, rotate: 3, opacity: 0.76, fill: '#8dffb4' },
+  { id: 'b5', layer: 'front', x: 42, y: 44, scale: 0.36, rotate: 11, opacity: 0.52, fill: '#35ff87' },
+  { id: 'b6', layer: 'back', x: 50, y: 35, scale: 0.36, rotate: 17, opacity: 0.34, fill: '#d6ff4a' },
 ]
 
 function LogoArrow({ arrow }) {
@@ -921,7 +925,7 @@ function LogoMark({ size = 44, className = '', game = 'stand' }) {
     >
       <div className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_50%_45%,rgba(53,255,135,.22)_0%,rgba(5,10,7,0)_66%)]" />
       <svg viewBox="0 0 64 64" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-        {LOGO_ARROWS.slice(0, 4).map((arrow) => (
+        {LOGO_ARROWS.filter((arrow) => arrow.layer === 'back').map((arrow) => (
           <LogoArrow key={arrow.id} arrow={arrow} />
         ))}
       </svg>
@@ -937,7 +941,7 @@ function LogoMark({ size = 44, className = '', game = 'stand' }) {
         <span className="relative z-10 font-display text-[10px] font-black text-[#35ff87]">AD</span>
       )}
       <svg viewBox="0 0 64 64" className="pointer-events-none absolute inset-0 z-20 h-full w-full" aria-hidden="true">
-        {LOGO_ARROWS.slice(4).map((arrow) => (
+        {LOGO_ARROWS.filter((arrow) => arrow.layer === 'front').map((arrow) => (
           <LogoArrow key={arrow.id} arrow={arrow} />
         ))}
       </svg>
