@@ -878,18 +878,18 @@ const LOGO_SKINS = {
 }
 
 const LOGO_ARROWS = [
-  { id: 't1', layer: 'back', x: 3, y: 13, scale: 0.36, rotate: -22, opacity: 0.46, fill: '#35ff87' },
-  { id: 't2', layer: 'front', x: 13, y: 7, scale: 0.32, rotate: -12, opacity: 0.82, fill: '#d6ff4a' },
-  { id: 't3', layer: 'front', x: 24, y: 5, scale: 0.27, rotate: -3, opacity: 0.95, fill: '#d6ff4a' },
-  { id: 't4', layer: 'front', x: 35, y: 6, scale: 0.29, rotate: 8, opacity: 0.7, fill: '#35ff87' },
-  { id: 't5', layer: 'back', x: 46, y: 9, scale: 0.34, rotate: 17, opacity: 0.38, fill: '#35ff87' },
-  { id: 't6', layer: 'front', x: 51, y: 22, scale: 0.24, rotate: 24, opacity: 0.5, fill: '#8dffb4' },
-  { id: 'b1', layer: 'back', x: 3, y: 35, scale: 0.28, rotate: -20, opacity: 0.44, fill: '#35ff87' },
-  { id: 'b2', layer: 'front', x: 9, y: 37, scale: 0.38, rotate: -12, opacity: 0.86, fill: '#d6ff4a' },
-  { id: 'b3', layer: 'front', x: 20, y: 43, scale: 0.31, rotate: -5, opacity: 0.64, fill: '#35ff87' },
-  { id: 'b4', layer: 'front', x: 31, y: 45, scale: 0.29, rotate: 3, opacity: 0.78, fill: '#8dffb4' },
-  { id: 'b5', layer: 'front', x: 42, y: 39, scale: 0.35, rotate: 11, opacity: 0.54, fill: '#35ff87' },
-  { id: 'b6', layer: 'back', x: 49, y: 32, scale: 0.34, rotate: 17, opacity: 0.36, fill: '#d6ff4a' },
+  { id: 't1', layer: 'back', x: 2, y: 11, scale: 0.34, rotate: -22, opacity: 0.42, fill: '#35ff87' },
+  { id: 't2', layer: 'front', x: 14, y: 8, scale: 0.31, rotate: -12, opacity: 0.82, fill: '#d6ff4a' },
+  { id: 't3', layer: 'front', x: 25, y: 6, scale: 0.26, rotate: -3, opacity: 0.95, fill: '#d6ff4a' },
+  { id: 't4', layer: 'front', x: 38, y: 0, scale: 0.29, rotate: 8, opacity: 0.66, fill: '#35ff87' },
+  { id: 't5', layer: 'back', x: 48, y: 6, scale: 0.34, rotate: 17, opacity: 0.36, fill: '#35ff87' },
+  { id: 't6', layer: 'front', x: 50, y: 23, scale: 0.24, rotate: 24, opacity: 0.5, fill: '#8dffb4' },
+  { id: 'b1', layer: 'back', x: 2, y: 37, scale: 0.27, rotate: -20, opacity: 0.42, fill: '#35ff87' },
+  { id: 'b2', layer: 'front', x: 10, y: 39, scale: 0.37, rotate: -12, opacity: 0.86, fill: '#d6ff4a' },
+  { id: 'b3', layer: 'front', x: 21, y: 44, scale: 0.3, rotate: -5, opacity: 0.64, fill: '#35ff87' },
+  { id: 'b4', layer: 'front', x: 31, y: 51, scale: 0.29, rotate: 3, opacity: 0.76, fill: '#8dffb4' },
+  { id: 'b5', layer: 'front', x: 43, y: 45, scale: 0.35, rotate: 11, opacity: 0.52, fill: '#35ff87' },
+  { id: 'b6', layer: 'back', x: 51, y: 35, scale: 0.35, rotate: 17, opacity: 0.34, fill: '#d6ff4a' },
 ]
 
 function LogoArrow({ arrow }) {
