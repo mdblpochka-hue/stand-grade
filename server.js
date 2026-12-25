@@ -2196,12 +2196,21 @@ const WINTER_WHEEL_DEFS = [
   { id: 'elite-1000', name: 'Легенда', cost: 1000, color: '#ffb347', elite: true },
   { id: 'elite-4000', name: 'Мифик', cost: 4000, color: '#ff7a59', elite: true },
   { id: 'elite-10000', name: 'Абсолют', cost: 10000, color: '#ff4d9d', elite: true },
+  {
+    id: 'super-100000',
+    name: 'Супер',
+    cost: 100000,
+    color: '#ffd700',
+    elite: true,
+    super: true,
+  },
 ]
 const WINTER_SNOWFLAKE_VALUE_STEP = 15
 const WINTER_WHEEL_TARGET_RTP = 0.7
 const WINTER_WHEEL_WEIGHT_SCALE = 10000
 const WINTER_WHEEL_BANDS = [0.15, 0.25, 0.4, 0.6, 0.9, 1.4, 2.3, 4.5]
 const WINTER_ELITE_WHEEL_BANDS = [0.55, 0.75, 1, 1.35, 1.85, 2.7, 4.5, 9]
+const WINTER_SUPER_WHEEL_BANDS = [0.7, 0.85, 1, 1.2, 1.5, 2, 3, 5]
 const WINTER_WHEEL_PALETTE = [
   '#7bdcff',
   '#35ff87',
@@ -2221,6 +2230,16 @@ const WINTER_ELITE_PALETTE = [
   '#ff8b6b',
   '#ff7a8a',
   '#ff5d9e',
+]
+const WINTER_SUPER_PALETTE = [
+  '#fff3b0',
+  '#ffe066',
+  '#ffd166',
+  '#ffb347',
+  '#ff8c42',
+  '#ff5d7a',
+  '#ff4d9d',
+  '#c77dff',
 ]
 const WINTER_WHEEL_EXCLUDED_ITEMS = new Set([
   '',
@@ -2306,7 +2325,7 @@ function buildWinterRoulette() {
     .sort((a, b) => a.price - b.price || String(a.id).localeCompare(String(b.id)))
   const used = new Set()
 
-  const pickNearest = (targetPrice) => {
+  const pickNearest = (targetPrice, usedSet) => {
     if (!catalog.length) return null
     let low = 0
     let high = catalog.length
@@ -2318,8 +2337,8 @@ function buildWinterRoulette() {
     let left = low - 1
     let right = low
     while (true) {
-      while (left >= 0 && used.has(catalog[left].id)) left -= 1
-      while (right < catalog.length && used.has(catalog[right].id)) right += 1
+      while (left >= 0 && usedSet.has(catalog[left].id)) left -= 1
+      while (right < catalog.length && usedSet.has(catalog[right].id)) right += 1
       if (left < 0 && right >= catalog.length) return null
       if (left < 0) return catalog[right]
       if (right >= catalog.length) return catalog[left]
@@ -2333,12 +2352,17 @@ function buildWinterRoulette() {
   const orderedDefs = [...WINTER_WHEEL_DEFS].sort((a, b) => b.cost - a.cost)
   for (const def of orderedDefs) {
     const budget = Math.max(1, def.cost * WINTER_SNOWFLAKE_VALUE_STEP)
-    const bands = def.elite ? WINTER_ELITE_WHEEL_BANDS : WINTER_WHEEL_BANDS
+    const bands = def.super
+      ? WINTER_SUPER_WHEEL_BANDS
+      : def.elite
+        ? WINTER_ELITE_WHEEL_BANDS
+        : WINTER_WHEEL_BANDS
+    const usedSet = def.super ? new Set() : used
     const picked = []
     for (const ratio of bands) {
-      const skin = pickNearest(budget * ratio)
-      if (!skin || used.has(skin.id)) continue
-      used.add(skin.id)
+      const skin = pickNearest(budget * ratio, usedSet)
+      if (!skin || usedSet.has(skin.id)) continue
+      usedSet.add(skin.id)
       picked.push(skin)
     }
     picked.sort((a, b) => a.price - b.price)
@@ -2347,7 +2371,11 @@ function buildWinterRoulette() {
       prices,
       budget * WINTER_WHEEL_TARGET_RTP,
     )
-    const palette = def.elite ? WINTER_ELITE_PALETTE : WINTER_WHEEL_PALETTE
+    const palette = def.super
+      ? WINTER_SUPER_PALETTE
+      : def.elite
+        ? WINTER_ELITE_PALETTE
+        : WINTER_WHEEL_PALETTE
     const prizes = picked.map((skin, index) => ({
       id: `${def.id}-${index}`,
       type: 'skin',
@@ -2365,6 +2393,7 @@ function buildWinterRoulette() {
       cost: def.cost,
       color: def.color,
       elite: Boolean(def.elite),
+      super: Boolean(def.super),
       prizes,
     })
   }
@@ -2373,9 +2402,11 @@ function buildWinterRoulette() {
   const baseIndex = new Map(baseDefs.map((def, index) => [def.id, index]))
   const wheels = WINTER_WHEEL_DEFS.map((def) => ({
     ...built.get(def.id),
-    description: def.elite
-      ? 'элитное колесо · топ-скины'
-      : `${(baseIndex.get(def.id) ?? 0) + 1} из ${baseDefs.length} · призы-скины`,
+    description: def.super
+      ? 'супер-колесо · только топ-скины'
+      : def.elite
+        ? 'элитное колесо · топ-скины'
+        : `${(baseIndex.get(def.id) ?? 0) + 1} из ${baseDefs.length} · призы-скины`,
   }))
 
   const data = { wheels }
