@@ -1192,7 +1192,7 @@ function LiveBar({ feed = [], online = 0, username = '' }) {
         return (
           <div
             key={`${drop.id}-${hidden ? 'b' : 'a'}`}
-            className="flex h-8 shrink-0 items-center gap-2 rounded-full border px-3"
+            className="flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2.5"
             style={{
               borderColor: `${meta.color}28`,
               backgroundColor: `${meta.color}09`,
@@ -1219,8 +1219,8 @@ function LiveBar({ feed = [], online = 0, username = '' }) {
   )
 
   return (
-    <div className="relative z-30 border-b border-white/[0.055] bg-[#060a07]">
-      <div className="mx-auto flex h-11 max-w-[1540px] items-stretch px-3 sm:px-6 xl:px-8">
+    <div className="relative z-30 hidden border-b border-white/[0.055] bg-[#060a07] sm:block">
+      <div className="mx-auto flex h-8 max-w-[1540px] items-stretch px-3 sm:px-6 xl:px-8">
         <div className="flex shrink-0 items-center gap-2 border-r border-white/[0.07] pr-3 sm:pr-4">
           <span className="live-dot h-1.5 w-1.5 rounded-full bg-acid" />
           <span className="hidden text-[9px] font-extrabold uppercase tracking-[0.18em] text-acid sm:inline">
@@ -1306,7 +1306,7 @@ function Header({
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#070b08]/86 backdrop-blur-xl">
-      <div className="mx-auto flex h-[66px] max-w-[1540px] items-center justify-between gap-2 px-3 sm:px-6 xl:px-8">
+      <div className="mx-auto flex h-[58px] max-w-[1540px] items-center justify-between gap-2 px-3 sm:px-6 xl:px-8">
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
@@ -1314,111 +1314,98 @@ function Header({
             className="shrink-0 text-left"
             aria-label="AceDrop — наверх"
           >
-            <div className="hidden sm:block">
+            <div className="hidden min-[1440px]:block">
               <Logo game={game} />
             </div>
-            <div className="sm:hidden">
+            <div className="min-[1440px]:hidden">
               <Logo compact game={game} />
             </div>
           </button>
-          <div className="hidden md:block 2xl:hidden">
+          <div className="hidden md:block">
             <GameSwitch game={game} onSwitch={onSwitchMode} compact />
-          </div>
-          <div className="hidden 2xl:block">
-            <GameSwitch game={game} onSwitch={onSwitchMode} />
           </div>
         </div>
 
-        <nav className="hidden items-center gap-1 xl:flex" aria-label="Основная навигация">
+        <nav className="hidden items-center gap-0.5 xl:flex" aria-label="Основная навигация">
           {NAV_ITEMS.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => onNavigate(item.id)}
               aria-label={item.label}
+              title={item.label}
               className={cx(
-                'group relative flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-[11px] font-bold transition',
+                'group relative flex flex-col items-center gap-0.5 rounded-lg px-1.5 py-1.5 text-[7px] font-black uppercase tracking-[0.04em] transition',
                 activeSection === item.id
-                  ? 'bg-acid/[0.09] text-white'
-                  : 'text-white/48 hover:bg-white/[0.04] hover:text-white',
+                  ? 'bg-acid/[0.09] text-acid'
+                  : 'text-white/42 hover:bg-white/[0.04] hover:text-white',
               )}
             >
-              <Icon
-                name={item.icon}
-                size={13}
-                className={cx(
-                  'nav-icon',
-                  activeSection === item.id ? 'text-acid' : 'text-white/28 group-hover:text-acid/70',
+              <span className="relative">
+                <Icon
+                  name={item.icon}
+                  size={14}
+                  className={cx(
+                    'nav-icon',
+                    activeSection === item.id ? 'text-acid' : 'text-white/36 group-hover:text-acid/80',
+                  )}
+                />
+                {item.id === 'promos' && promoBadge > 0 && (
+                  <span className="promo-badge absolute -right-2 -top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#ffcf4d] px-0.5 text-[8px] font-black text-[#241a00]">
+                    !
+                  </span>
                 )}
-              />
-              {item.id === 'promos' && promoBadge > 0 && (
-                <span className="promo-badge flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ffcf4d] px-1 text-[9px] font-black text-[#241a00]">
-                  !
-                </span>
-              )}
-              {item.id === 'requests' && requestBadge > 0 && (
-                <span className="promo-badge flex h-4 min-w-4 items-center justify-center rounded-full bg-[#7bdcff] px-1 text-[9px] font-black text-[#041007]">
-                  {requestBadge > 9 ? '9+' : requestBadge}
-                </span>
-              )}
-              <span className="nav-tip" aria-hidden="true">
-                <span className="nav-tip-text">{item.label}</span>
+                {item.id === 'requests' && requestBadge > 0 && (
+                  <span className="promo-badge absolute -right-2.5 -top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#7bdcff] px-0.5 text-[8px] font-black text-[#041007]">
+                    {requestBadge > 9 ? '9+' : requestBadge}
+                  </span>
+                )}
               </span>
+              <span className="hidden whitespace-nowrap leading-none min-[1400px]:inline">{item.label}</span>
             </button>
           ))}
           <button
             type="button"
             onClick={onHistory}
             aria-label="История"
-            className="group relative flex items-center rounded-lg px-2.5 py-2 font-bold text-white/48 transition hover:bg-white/[0.04] hover:text-white"
+            title="История"
+            className="group flex h-9 w-8 items-center justify-center rounded-lg text-white/42 transition hover:bg-white/[0.04] hover:text-white"
           >
-            <Icon name="history" size={13} className="nav-icon text-white/28 group-hover:text-acid/70" />
-            <span className="nav-tip" aria-hidden="true">
-              <span className="nav-tip-text">История</span>
-            </span>
+            <Icon name="history" size={15} className="nav-icon text-white/40 group-hover:text-acid/80" />
           </button>
           <button
             type="button"
             onClick={onStore}
             aria-label="Магазин"
-            className="group relative flex items-center rounded-lg px-2.5 py-2 font-bold text-white/48 transition hover:bg-white/[0.04] hover:text-white"
+            title="Магазин"
+            className="group flex h-9 w-8 items-center justify-center rounded-lg text-white/42 transition hover:bg-white/[0.04] hover:text-white"
           >
-            <Icon name="bag" size={13} className="nav-icon text-white/28 group-hover:text-acid/70" />
-            <span className="nav-tip" aria-hidden="true">
-              <span className="nav-tip-text">Магазин</span>
-            </span>
+            <Icon name="bag" size={15} className="nav-icon text-white/40 group-hover:text-acid/80" />
           </button>
           <button
             type="button"
             onClick={onSettings}
             aria-label="Настройки"
+            title="Настройки"
             className={cx(
-              'group relative flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-[11px] font-bold transition',
+              'group flex h-9 w-8 items-center justify-center rounded-lg transition hover:bg-white/[0.04] hover:text-white',
               activeSection === 'settings'
-                ? 'bg-acid/[0.09] text-white'
-                : 'text-white/48 hover:bg-white/[0.04] hover:text-white',
+                ? 'bg-acid/[0.09] text-acid'
+                : 'text-white/42',
             )}
           >
             <Icon
               name="settings"
-              size={13}
+              size={15}
               className={cx(
                 'nav-icon',
-                activeSection === 'settings' ? 'text-acid' : 'text-white/28 group-hover:text-acid/70',
+                activeSection === 'settings' ? 'text-acid' : 'text-white/40 group-hover:text-acid/80',
               )}
             />
-            <span className="nav-tip" aria-hidden="true">
-              <span className="nav-tip-text">Настройки</span>
-            </span>
           </button>
         </nav>
 
         <div className="flex items-center gap-1 sm:gap-2">
-          <div className="hidden items-center gap-1.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-2.5 py-2 2xl:flex">
-            <span className="live-dot h-1.5 w-1.5 rounded-full bg-acid" />
-            <span className="text-[8px] font-bold uppercase tracking-[0.12em] text-white/32">Онлайн</span>
-            <span className="text-[10px] font-extrabold tabular-nums text-white/70">{online}</span>
-          </div>
           <button
             type="button"
             onClick={onSettings}
@@ -1431,43 +1418,30 @@ function Header({
           <button
             type="button"
             onClick={onToggleSound}
-            className="hidden h-10 w-10 items-center justify-center rounded-xl border border-white/[0.09] bg-white/[0.035] text-white/45 transition hover:border-acid/30 hover:text-acid sm:flex"
+            className={cx(
+              'h-10 w-10 items-center justify-center rounded-xl border border-white/[0.09] bg-white/[0.035] text-white/45 transition hover:border-acid/30 hover:text-acid',
+              game === 'cs2' ? 'hidden 2xl:flex' : 'hidden sm:flex',
+            )}
             aria-label={soundOn ? 'Выключить звук' : 'Включить звук'}
             title={soundOn ? 'Звук включён' : 'Звук выключен'}
           >
             <Icon name={soundOn ? 'volume' : 'volumeOff'} size={16} />
           </button>
           {game === 'cs2' && (
-            <>
-              <label className="hidden sm:block xl:hidden 2xl:block">
-                <span className="sr-only">Валюта</span>
-                <select
-                  value={currency}
-                  onChange={(event) => onCurrencyChange?.(event.target.value)}
-                  className="h-10 rounded-xl border border-white/[0.08] bg-white/[0.035] px-2 text-[10px] font-extrabold text-white/75 outline-none transition hover:border-acid/30 focus:border-acid/45"
-                >
-                  {CS2_CURRENCIES.map((item) => (
-                    <option key={item.id} value={item.id} className="bg-[#101711]">
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="hidden xl:block 2xl:hidden">
-                <span className="sr-only">Валюта</span>
-                <select
-                  value={currency}
-                  onChange={(event) => onCurrencyChange?.(event.target.value)}
-                  className="h-10 rounded-xl border border-white/[0.08] bg-white/[0.035] px-2 text-[10px] font-extrabold text-white/75 outline-none transition hover:border-acid/30 focus:border-acid/45"
-                >
-                  {CS2_CURRENCIES.map((item) => (
-                    <option key={item.id} value={item.id} className="bg-[#101711]">
-                      {item.short}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </>
+            <label className="hidden xl:block">
+              <span className="sr-only">Валюта</span>
+              <select
+                value={currency}
+                onChange={(event) => onCurrencyChange?.(event.target.value)}
+                className="h-10 rounded-xl border border-white/[0.08] bg-white/[0.035] px-2 text-[10px] font-extrabold text-white/75 outline-none transition hover:border-acid/30 focus:border-acid/45"
+              >
+                {CS2_CURRENCIES.map((item) => (
+                  <option key={item.id} value={item.id} className="bg-[#101711]">
+                    {item.short}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
           <div className="flex h-10 items-center gap-2 rounded-xl border border-acid/15 bg-acid/[0.055] px-2 sm:px-3">
             <span className="hidden h-5 w-5 items-center justify-center rounded-full bg-acid/12 text-acid ring-1 ring-acid/20 sm:flex">
@@ -1651,14 +1625,14 @@ function Header({
       </div>
 
       <div className="border-t border-white/[0.055] bg-[#070b08]/95 md:hidden">
-        <div className="mx-auto max-w-[1540px] px-3 py-1.5">
-          <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/[0.08] bg-black/30 p-1">
+        <div className="mx-auto max-w-[1540px] px-3 py-1">
+          <div className="grid grid-cols-2 gap-1 rounded-lg border border-white/[0.08] bg-black/30 p-0.5">
             <button
               type="button"
               onClick={() => onSwitchMode?.('stand')}
               aria-pressed={game === 'stand'}
               className={cx(
-                'flex h-8 items-center justify-center gap-1.5 rounded-lg text-[9px] font-black uppercase tracking-[0.1em] transition',
+                'flex h-7 items-center justify-center gap-1.5 rounded-md text-[8px] font-black uppercase tracking-[0.08em] transition',
                 game === 'stand'
                   ? 'bg-acid/[0.14] text-acid shadow-[inset_0_0_0_1px_rgba(53,255,135,.18)]'
                   : 'text-white/38 hover:bg-white/[0.04] hover:text-white/70',
@@ -1672,7 +1646,7 @@ function Header({
               onClick={() => onSwitchMode?.('cs2')}
               aria-pressed={game === 'cs2'}
               className={cx(
-                'flex h-8 items-center justify-center gap-1.5 rounded-lg text-[9px] font-black uppercase tracking-[0.1em] transition',
+                'flex h-7 items-center justify-center gap-1.5 rounded-md text-[8px] font-black uppercase tracking-[0.08em] transition',
                 game === 'cs2'
                   ? 'bg-acid/[0.14] text-acid shadow-[inset_0_0_0_1px_rgba(53,255,135,.18)]'
                   : 'text-white/38 hover:bg-white/[0.04] hover:text-white/70',
@@ -1707,7 +1681,7 @@ function MobileDock({
           { id: 'upgrade', label: 'Апгрейд', icon: 'refresh' },
           { id: 'promos', label: 'Промо', icon: 'ticket' },
           { id: 'history', label: 'История', icon: 'history' },
-          { id: 'inventory', label: 'Инвентарь', icon: 'archive' },
+          { id: 'inventory', label: 'Склад', icon: 'archive' },
         ].map((item) => (
           <button
             key={item.id}
@@ -1718,7 +1692,7 @@ function MobileDock({
               else onNavigate(item.id)
             }}
             className={cx(
-              'relative flex min-w-0 w-full flex-col items-center gap-0.5 rounded-lg px-0 py-1.5 text-[6px] font-extrabold uppercase tracking-[0.01em] transition active:bg-white/[0.04]',
+              'relative flex min-w-0 w-full flex-col items-center gap-0.5 rounded-lg px-0 py-1.5 text-[7.5px] font-extrabold tracking-[-0.01em] transition active:bg-white/[0.04]',
               activeSection === item.id ? 'bg-acid/[0.08] text-acid' : 'text-white/36',
             )}
           >
@@ -1747,12 +1721,158 @@ function MobileDock({
 /*  Cases                                                              */
 /* ------------------------------------------------------------------ */
 
-function CaseCard({ caseData, onOpen, index, user, now }) {
+function CaseInfoModal({ caseData, user, onClose, onOpen }) {
+  useEscape(onClose, true)
+  const accent = caseData.accent || THEME.accent
+  const contents = Array.isArray(caseData.contents) ? caseData.contents : []
+  const featured =
+    contents.find((item) => item.id === caseData.featuredSkinId) ||
+    caseData.topPrize ||
+    contents[0]
+  const pityDry = Math.max(0, Number(user?.pity?.[caseData.id]?.dry) || 0)
+  const totalItems = caseData.totalItems || contents.length
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Информация о кейсе ${caseData.name}`}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div className="relative max-h-[90vh] w-full max-w-[580px] overflow-y-auto rounded-t-[24px] border border-white/10 bg-[#0c1410] p-4 shadow-panel sm:rounded-[24px] sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
+              style={{ borderColor: `${accent}35`, backgroundColor: `${accent}12`, color: accent }}
+            >
+              <Icon name="box" size={18} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[8px] font-black uppercase tracking-[0.16em]" style={{ color: accent }}>
+                {caseData.kicker || 'Кейс'}
+              </div>
+              <h2 className="mt-0.5 truncate font-display text-[18px] font-black tracking-[-0.03em] text-white sm:text-[21px]">
+                {caseData.name}
+              </h2>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/35 transition hover:bg-white/[0.06] hover:text-white"
+            aria-label="Закрыть"
+          >
+            <Icon name="x" size={16} />
+          </button>
+        </div>
+
+        {caseData.subtitle && (
+          <p className="mt-3 text-[12px] leading-relaxed text-white/50">{caseData.subtitle}</p>
+        )}
+
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-2.5">
+            <div className="text-[8px] font-black uppercase tracking-[0.12em] text-white/32">Цена</div>
+            <div className="mt-1 text-[13px] font-extrabold tabular-nums text-white">
+              {caseData.price === 0 ? 'Бесплатно' : formatPrice(caseData.price)}
+            </div>
+          </div>
+          <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-2.5">
+            <div className="text-[8px] font-black uppercase tracking-[0.12em] text-white/32">Предметов</div>
+            <div className="mt-1 text-[13px] font-extrabold tabular-nums text-white">{totalItems}</div>
+          </div>
+          <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-2.5">
+            <div className="text-[8px] font-black uppercase tracking-[0.12em] text-white/32">Гарант</div>
+            <div className="mt-1 text-[13px] font-extrabold tabular-nums text-acid">{pityDry}/100</div>
+          </div>
+        </div>
+
+        {featured && (
+          <div className="mt-3 flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-2.5">
+            <div className="h-14 w-24 shrink-0 overflow-hidden rounded-lg border border-white/[0.07]">
+              <SkinVisual skin={featured} className="h-full w-full" showRarity={false} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-[8px] font-black uppercase tracking-[0.12em] text-white/32">Главный приз</div>
+              <div className="mt-0.5 truncate text-[11px] font-extrabold text-white/85">{featured.name}</div>
+            </div>
+            <span className="shrink-0 text-[11px] font-extrabold tabular-nums" style={{ color: (RARITY[featured.rarity] || RARITY.Common).color }}>
+              {formatPrice(featured.price)}
+            </span>
+          </div>
+        )}
+
+        {Array.isArray(caseData.rarityBreakdown) && caseData.rarityBreakdown.length > 0 && (
+          <div className="mt-4">
+            <div className="text-[9px] font-black uppercase tracking-[0.14em] text-white/35">Шансы по редкостям</div>
+            <div className="mt-2 grid grid-cols-2 gap-1.5">
+              {caseData.rarityBreakdown.map((row) => {
+                const meta = RARITY[row.rarity] || RARITY.Common
+                return (
+                  <div key={row.rarity} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: meta.color }} />
+                      <span className="truncate text-[10px] font-bold text-white/65">{meta.ru || meta.label}</span>
+                    </span>
+                    <span className="shrink-0 text-[10px] font-extrabold tabular-nums text-white/75">{formatChance(row.chance)}</span>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {contents.length > 0 && (
+          <div className="mt-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[9px] font-black uppercase tracking-[0.14em] text-white/35">Содержимое</div>
+              <div className="text-[8px] font-semibold text-white/28">топ-{Math.min(contents.length, 12)} предметов</div>
+            </div>
+            <div className="mt-2 grid max-h-[250px] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
+              {contents.slice(0, 12).map((item) => {
+                const meta = RARITY[item.rarity] || RARITY.Common
+                return (
+                  <div key={item.id} className="overflow-hidden rounded-lg border border-white/[0.06] bg-white/[0.02]">
+                    <SkinVisual skin={item} className="h-14 w-full" showRarity={false} />
+                    <div className="p-2">
+                      <div className="truncate text-[9px] font-extrabold text-white/75">{item.name}</div>
+                      <div className="mt-0.5 flex items-center justify-between gap-1">
+                        <span className="truncate text-[7px] font-black uppercase tracking-[0.06em]" style={{ color: meta.color }}>
+                          {meta.ru || meta.label}
+                        </span>
+                        <span className="shrink-0 text-[8px] font-extrabold tabular-nums text-white/45">{formatPrice(item.price)}</span>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => onOpen(caseData)}
+          className="btn-acid mt-5 w-full justify-between !py-3"
+        >
+          <span>{caseData.price === 0 ? 'Открыть бесплатно' : 'Открыть кейс'}</span>
+          <Icon name="arrowRight" size={15} strokeWidth={2.5} />
+        </button>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+function CaseCard({ caseData, onOpen, onInfo, index, user, now }) {
   const accent = caseData.accent || THEME.accent
   const topPrize = caseData.topPrize || caseData.contents[0]
   const featured =
     caseData.contents.find((item) => item.id === caseData.featuredSkinId) || topPrize
-  const meta = RARITY[featured.rarity] || RARITY.Common
   const freeOpens = Math.max(
     0,
     Math.trunc(Number(user?.freeCaseCredits?.[caseData.id]) || 0),
@@ -1763,150 +1883,86 @@ function CaseCard({ caseData, onOpen, index, user, now }) {
       ? Math.max(0, new Date(user.nextFreeCaseAt).getTime() - now)
       : 0
   const freeLocked = freeCooldownIn > 0 && !user?.unlimitedFreeCase && !hasFreeOpen
-  const pityDry = Math.max(0, Number(user?.pity?.[caseData.id]?.dry) || 0)
+  const isFree = hasFreeOpen || caseData.price === 0
+  const actionLabel = freeLocked
+    ? `Через ${formatCountdown(freeCooldownIn)}`
+    : isFree
+      ? 'Открыть бесплатно'
+      : 'Открыть кейс'
+  const priceLabel = freeLocked
+    ? `Через ${formatCountdown(freeCooldownIn)}`
+    : hasFreeOpen
+      ? `Бесплатно ×${freeOpens}`
+      : isFree
+        ? 'Бесплатно'
+        : formatPrice(caseData.price)
 
   return (
     <article
-      role="button"
-      tabIndex={0}
-      onClick={() => onOpen(caseData)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          onOpen(caseData)
-        }
-      }}
-      className="case-card group relative cursor-pointer overflow-hidden rounded-[22px] border border-white/[0.075] bg-panel transition duration-300 hover:-translate-y-1 hover:border-white/[0.15] hover:shadow-[0_24px_70px_rgba(0,0,0,.38)] fade-up"
-      style={{ animationDelay: `${index * 55}ms` }}
+      className="case-card group relative overflow-hidden rounded-[20px] border border-white/[0.075] bg-panel transition duration-300 hover:-translate-y-0.5 hover:border-white/[0.15] hover:shadow-[0_20px_55px_rgba(0,0,0,.35)] fade-up"
+      style={{ animationDelay: `${index * 35}ms` }}
     >
-      <div
-        className="relative h-[204px] overflow-hidden border-b border-white/[0.06] sm:h-[218px]"
-        style={{
-          background: `radial-gradient(ellipse at 50% 55%, ${accent}22 0%, transparent 55%), linear-gradient(170deg,#141f17 0%,#0a110c 100%)`,
-        }}
+      <button
+        type="button"
+        onClick={() => onOpen(caseData)}
+        className="block w-full text-left"
       >
-        <div className="absolute inset-0 bg-grid-faint opacity-35" />
-        <div className="absolute left-4 top-4 z-10 flex flex-col gap-1.5">
+        <div
+          className="relative h-[132px] overflow-hidden border-b border-white/[0.06] sm:h-[142px]"
+          style={{
+            background: `radial-gradient(ellipse at 50% 55%, ${accent}22 0%, transparent 55%), linear-gradient(170deg,#141f17 0%,#0a110c 100%)`,
+          }}
+        >
+          <div className="absolute inset-0 bg-grid-faint opacity-35" />
           <span
-            className="w-fit rounded-md border px-2 py-1 text-[8px] font-black uppercase tracking-[0.14em]"
-            style={{
-              color: accent,
-              borderColor: `${accent}2e`,
-              backgroundColor: `${accent}0d`,
-            }}
+            className="absolute left-3 top-3 z-10 w-fit rounded-md border px-2 py-1 text-[7px] font-black uppercase tracking-[0.12em]"
+            style={{ color: accent, borderColor: `${accent}2e`, backgroundColor: `${accent}0d` }}
           >
             {caseData.kicker}
           </span>
-          {caseData.price === 0 && !hasFreeOpen && (
-            <span className="w-fit rounded-md border border-lime/25 bg-lime/10 px-2 py-1 text-[8px] font-black uppercase tracking-[0.12em] text-lime">
-              {freeLocked ? `Через ${formatCountdown(freeCooldownIn)}` : 'Free · доступен'}
+          <CaseCrate accent={accent} skin={featured} className="h-full pt-3" />
+        </div>
+        <div className="px-3.5 pb-1 pt-3">
+          <h3 className="truncate font-display text-[15px] font-extrabold leading-tight tracking-[-0.03em] text-white">
+            {caseData.name}
+          </h3>
+          <div className="mt-1.5 flex items-center justify-between gap-2">
+            <span className={cx('text-[11px] font-extrabold tabular-nums', isFree ? 'text-acid' : 'text-white/75')}>
+              {priceLabel}
             </span>
-          )}
-          {hasFreeOpen && (
-            <span className="w-fit rounded-md border border-acid/30 bg-acid/10 px-2 py-1 text-[8px] font-black uppercase tracking-[0.12em] text-acid">
-              Бесплатно ×{freeOpens}
-            </span>
-          )}
-        </div>
-        <div className="absolute right-4 top-4 z-10 rounded-lg border border-white/[0.09] bg-black/25 px-2.5 py-1.5 text-right backdrop-blur">
-          <div className="text-[7px] font-bold uppercase tracking-[0.14em] text-white/28">Цена</div>
-          <div className="mt-0.5 text-[13px] font-extrabold tabular-nums text-white">
-            {hasFreeOpen || caseData.price === 0 ? formatPrice(0) : formatPrice(caseData.price)}
-          </div>
-        </div>
-
-        <CaseCrate accent={accent} skin={featured} className="h-full pt-5" />
-
-        <div className="absolute inset-x-4 bottom-3 z-10 flex items-center gap-2 rounded-lg border border-white/[0.07] bg-black/25 px-2.5 py-2 backdrop-blur-sm">
-          <span className="text-[7px] font-black uppercase tracking-[0.16em] text-white/28">Featured</span>
-          <span className="min-w-0 flex-1 truncate text-[10px] font-extrabold" style={{ color: meta.color }}>
-            {featured.name}
-          </span>
-          <span className="text-[9px] font-extrabold tabular-nums text-white/42">
-            {formatPrice(featured.price)}
-          </span>
-        </div>
-      </div>
-
-      <div className="p-4">
-        <h3 className="font-display text-[16px] font-extrabold leading-tight tracking-[-0.03em] text-white">
-          {caseData.name}
-        </h3>
-        <p className="mt-1.5 text-[10px] font-medium text-white/30">{caseData.subtitle}</p>
-
-        <div className="mt-3.5 flex h-1.5 gap-[2px] overflow-hidden rounded-full bg-white/[0.04]">
-          {caseData.rarityBreakdown.map((row) => (
-            <div
-              key={row.rarity}
-              title={`${row.rarity}: ${formatChance(row.chance)}`}
-              className="h-full rounded-full"
-              style={{
-                width: `${row.chance}%`,
-                minWidth: row.chance > 0 ? '2px' : 0,
-                backgroundColor: (RARITY[row.rarity] || RARITY.Common).color,
-                opacity: 0.8,
-              }}
-            />
-          ))}
-        </div>
-
-        {caseData.price > 0 && (
-          <div className="mt-3 rounded-xl border border-white/[0.06] bg-white/[0.02] px-2.5 py-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-[7.5px] font-black uppercase tracking-[0.1em] text-white/30">
+            {!isFree && (
+              <span className="flex items-center gap-1 text-[9px] font-bold text-white/28">
                 <Icon name="shield" size={10} className="text-acid/55" />
-                Гарант
+                гарант
               </span>
-              <span className="text-[8px] font-extrabold tabular-nums text-acid/85">
-                {pityDry}/100 · +{Math.round(pityDry)}%
-              </span>
-            </div>
-            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.05]">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-acid/40 to-acid transition-all duration-500"
-                style={{ width: `${Math.min(100, pityDry)}%` }}
-              />
-            </div>
+            )}
           </div>
-        )}
-
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <span className="text-[9px] font-semibold text-white/26">
-            {caseData.totalItems || caseData.contents.length}{' '}
-            {plural(caseData.totalItems || caseData.contents.length, ['предмет', 'предмета', 'предметов'])}
-          </span>
-          <span className="flex items-center gap-1.5 text-[9px] font-bold text-white/36">
-            <Icon name="shield" size={11} className="text-acid/50" />
-            честные шансы
-          </span>
         </div>
+      </button>
 
-        <div
+      <div className="flex items-center gap-2 px-3.5 pb-3.5 pt-2.5">
+        <button
+          type="button"
+          onClick={() => onOpen(caseData)}
           className={cx(
-            'mt-4 flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-[10px] font-black uppercase tracking-[0.08em] transition duration-200 group-hover:bg-acid group-hover:text-[#041007]',
+            'flex h-9 min-w-0 flex-1 items-center justify-between rounded-lg border px-3 text-[10px] font-black uppercase tracking-[0.06em] transition duration-200 hover:bg-acid hover:text-[#041007]',
             freeLocked && 'opacity-55',
           )}
-          style={{
-            borderColor: `${accent}26`,
-            backgroundColor: `${accent}09`,
-            color: accent,
-          }}
+          style={{ borderColor: `${accent}2b`, backgroundColor: `${accent}0c`, color: accent }}
         >
-          <span>
-            {freeLocked
-              ? `Через ${formatCountdown(freeCooldownIn)}`
-              : hasFreeOpen || caseData.price === 0
-                ? 'Открыть бесплатно'
-                : 'Открыть кейс'}
-          </span>
-          <Icon name={freeLocked ? 'lock' : 'arrowRight'} size={15} strokeWidth={2.5} />
-        </div>
+          <span className="truncate">{actionLabel}</span>
+          <Icon name={freeLocked ? 'lock' : 'arrowRight'} size={14} strokeWidth={2.5} />
+        </button>
+        <button
+          type="button"
+          onClick={() => onInfo(caseData)}
+          aria-label={`Информация о кейсе ${caseData.name}`}
+          title="Информация о кейсе"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.09] bg-white/[0.03] text-white/50 transition hover:border-acid/35 hover:text-acid"
+        >
+          <Icon name="info" size={15} />
+        </button>
       </div>
-
-      <div
-        className="pointer-events-none absolute inset-x-10 -bottom-10 h-16 rounded-full opacity-0 blur-2xl transition duration-500 group-hover:opacity-40"
-        style={{ backgroundColor: accent }}
-      />
     </article>
   )
 }
@@ -1922,7 +1978,7 @@ function SectionHeading({ eyebrow, title, description, action }) {
         <h2 className="mt-2 font-display text-[23px] font-black tracking-[-0.045em] text-white sm:text-[30px]">
           {title}
         </h2>
-        {description && <p className="mt-1.5 max-w-2xl text-[11px] leading-relaxed text-white/34">{description}</p>}
+        {description && <p className="mt-1.5 max-w-2xl text-[12px] leading-relaxed text-white/45">{description}</p>}
       </div>
       {action}
     </div>
@@ -2222,43 +2278,49 @@ function UpgradeShop({ catalog, balance, token, onUpdate, onToast, onBought, onC
   )
 }
 
-function CasesSection({ cases, onOpen, user, now, catalogSize = 0 }) {
+function CasesSection({ cases, onOpen, user, now }) {
+  const [infoCase, setInfoCase] = useState(null)
   return (
-    <section id="cases" className="pt-10 sm:pt-14">
+    <section id="cases" className="pt-5 sm:pt-7">
       <SectionHeading
-        eyebrow="Case opening"
+        eyebrow="Кейсы"
         title="Выбери свой кейс"
         description={
           ACTIVE_GAME === 'cs2'
-            ? 'Кейсы CS2 с честными весами и полным списком дропа. «Гарант» повышает шанс на Classified, Covert, нож или перчатки до 100% при долгой серии без редкого дропа.'
-            : 'Чем дороже кейс — тем выше шанс на крупный дроп. У каждого кейса работает «Гарант»: серия без Arcane или ножа постепенно повышает шанс редкого дропа до 100%.'
+            ? 'Честные шансы и гарант на редкий дроп при долгой серии.'
+            : 'Чем дороже кейс — тем выше шанс на крупный дроп. Гарант повышает шанс на редкий дроп.'
         }
         action={
-          <div className="flex items-center gap-2">
-            <span className="chip !border-acid/15 !text-acid/65">
-              <span className="h-1 w-1 rounded-full bg-acid" />
-              {cases.length} {plural(cases.length, ['кейс', 'кейса', 'кейсов'])}
-            </span>
-            <span className="hidden chip sm:inline-flex">
-              {ACTIVE_GAME === 'cs2'
-                ? `${catalogSize.toLocaleString('ru-RU')} скинов CS2`
-                : '120 предметов в ленте'}
-            </span>
-          </div>
+          <span className="chip !border-acid/15 !text-acid/65">
+            <span className="h-1 w-1 rounded-full bg-acid" />
+            {cases.length} {plural(cases.length, ['кейс', 'кейса', 'кейсов'])}
+          </span>
         }
       />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
         {cases.map((caseData, index) => (
           <CaseCard
             key={caseData.id}
             caseData={caseData}
             onOpen={onOpen}
+            onInfo={setInfoCase}
             index={index}
             user={user}
             now={now}
           />
         ))}
       </div>
+      {infoCase && (
+        <CaseInfoModal
+          caseData={infoCase}
+          user={user}
+          onClose={() => setInfoCase(null)}
+          onOpen={(caseData) => {
+            setInfoCase(null)
+            onOpen(caseData)
+          }}
+        />
+      )}
     </section>
   )
 }
@@ -2787,11 +2849,11 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast, onUpg
   }
 
   return (
-    <section id="glyphs" className="pt-10 sm:pt-14">
+    <section id="glyphs" className="pt-5 sm:pt-7">
       <SectionHeading
-        eyebrow="Glyph cards"
+        eyebrow="Глифы"
         title="Глифы"
-        description="Открой печать, перекручивай всю пачку до пяти раз, выбирай нужные скины и забирай, продавай или отправляй в апгрейд x2 / x3 / x5 / x10."
+        description="Открой печать, выбери нужные скины и забери или продай. Перекруты и апгрейды — внутри."
         action={
           <span className="chip !border-[#b58bff]/20 !text-[#d7c4ff]/75">
             <Icon name="cards" size={11} />
@@ -2808,19 +2870,19 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast, onUpg
       )}
 
       {session && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-acid/20 bg-acid/[0.05] px-4 py-3">
-          <div>
-            <div className="text-[8px] font-black uppercase tracking-[0.16em] text-acid/65">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-acid/20 bg-acid/[0.05] px-3 py-2">
+          <div className="min-w-0 text-[10px] font-bold text-white/70">
+            <span className="font-black uppercase tracking-[0.1em] text-acid/75">
               Активный дроп · {session.deckName}
-            </div>
-            <div className="mt-1 text-[11px] font-bold text-white/75">
-              Карт: {session.remaining} из {session.count} · перекрутов пачки {session.attemptsLeft}/{session.attemptsTotal || 5}
-            </div>
+            </span>
+            <span className="ml-2 text-white/45">
+              карт {session.remaining}/{session.count} · перекрутов {session.attemptsLeft}/{session.attemptsTotal || 5}
+            </span>
           </div>
           <button
             type="button"
             onClick={continueDrop}
-            className="rounded-lg border border-acid/30 bg-acid/[0.09] px-3 py-2 text-[8px] font-black uppercase tracking-[0.08em] text-acid transition hover:bg-acid/[0.16]"
+            className="h-7 rounded-lg border border-acid/30 bg-acid/[0.09] px-3 text-[8px] font-black uppercase tracking-[0.08em] text-acid transition hover:bg-acid/[0.16]"
           >
             Продолжить
           </button>
@@ -2851,61 +2913,41 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast, onUpg
               )}
               style={{ animationDelay: `${index * 45}ms` }}
             >
-              <div className="relative h-[196px] overflow-hidden border-b border-white/[0.06] p-4">
-                <div className="absolute left-4 top-4 z-10 rounded-md border border-white/[0.09] bg-black/30 px-2 py-1 text-[7px] font-black uppercase tracking-[0.14em] text-white/45">
+              <div className="relative h-[162px] overflow-hidden border-b border-white/[0.06] p-3">
+                <div className="absolute left-3 top-3 z-10 rounded-md border border-white/[0.09] bg-black/30 px-2 py-1 text-[7px] font-black uppercase tracking-[0.12em] text-white/45">
                   {deck.kicker}
                 </div>
-                <div className="absolute right-4 top-4 z-10 text-right">
-                  <div className="text-[7px] font-bold uppercase tracking-[0.14em] text-white/25">
-                    Печать
-                  </div>
-                  <div className="mt-0.5 text-[13px] font-extrabold tabular-nums text-white">
+                <div className="absolute right-3 top-3 z-10 text-right">
+                  <div className="text-[11px] font-extrabold tabular-nums text-white">
                     {formatPrice(displayPrice)}
                   </div>
                   {deck.bonusCoins > 0 && (
-                    <div className="mt-0.5 text-[8px] font-black tabular-nums text-lime">
+                    <div className="mt-0.5 text-[7px] font-black tabular-nums text-lime">
                       +{formatPrice(deck.bonusCoins)} бонус
                     </div>
                   )}
                 </div>
                 <GlyphCardBack
                   deck={deck}
-                  className="absolute inset-x-10 bottom-3 top-12 transition duration-300 group-hover:scale-[1.03]"
+                  className="absolute inset-x-9 bottom-2 top-9 transition duration-300 group-hover:scale-[1.03]"
                 />
               </div>
 
-              <div className="p-4">
+              <div className="p-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-display text-[16px] font-extrabold leading-tight tracking-[-0.03em] text-white">
+                  <h3 className="truncate font-display text-[15px] font-extrabold leading-tight tracking-[-0.03em] text-white">
                     {deck.name}
                   </h3>
-                  <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 text-[7px] font-black uppercase tracking-[0.06em] text-white/35">
-                    5 перекрутов пачки
+                  <span className="shrink-0 text-[7px] font-black uppercase tracking-[0.06em] text-white/30">
+                    5 перекрутов
                   </span>
                 </div>
-                <p className="mt-1.5 text-[10px] font-medium text-white/30">{deck.subtitle}</p>
-
-                <div className="mt-3.5 flex h-1.5 gap-[2px] overflow-hidden rounded-full bg-white/[0.04]">
-                  {(deck.rarityBreakdown || []).map((row) => (
-                    <div
-                      key={row.rarity}
-                      title={`${row.rarity}: ${formatChance(row.chance)}`}
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${row.chance}%`,
-                        minWidth: row.chance > 0 ? '2px' : 0,
-                        backgroundColor: (RARITY[row.rarity] || RARITY.Common).color,
-                      }}
-                    />
-                  ))}
-                </div>
-
-                <div className="mt-3 flex items-center gap-2 rounded-lg border border-white/[0.07] bg-black/20 px-2.5 py-2">
-                  <span className="text-[7px] font-black uppercase tracking-[0.14em] text-white/25">Топ</span>
+                <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-white/[0.07] bg-black/20 px-2.5 py-1.5">
+                  <span className="text-[7px] font-black uppercase tracking-[0.12em] text-white/25">Топ</span>
                   <span className="min-w-0 flex-1 truncate text-[9px] font-extrabold" style={{ color: meta.color }}>
                     {top?.name || '—'}
                   </span>
-                  <span className="text-[8px] font-extrabold tabular-nums text-white/38">
+                  <span className="text-[8px] font-extrabold tabular-nums text-white/40">
                     {top ? formatPrice(top.price) : '—'}
                   </span>
                 </div>
@@ -3686,11 +3728,11 @@ function CraftSection({ user, token, onUpdate, onToast }) {
   const nextRarity = plan?.nextRarity || (rarity ? RARITY_ORDER[RARITY_ORDER.indexOf(rarity) + 1] : null)
 
   return (
-    <section id="craft" className="pt-10 sm:pt-14">
+    <section id="craft" className="pt-5 sm:pt-7">
       <SectionHeading
-        eyebrow="Contracts & crafting"
+        eyebrow="Крафт"
         title="Контракты и крафт"
-        description="Объедини от 3 до 10 ненужных скинов одной редкости и получи предмет уровнем выше. Контракт окупается примерно в одном случае из трёх — чем выше стабильность, тем меньше разброс и потерь."
+        description="Объедини от 3 до 10 скинов одной редкости и получи предмет уровнем выше."
         action={
           <span className="chip !border-acid/15 !text-acid/65">
             <Icon name="sparkles" size={11} />
@@ -4307,15 +4349,15 @@ function BattleSection({ cases, user, token, fast, onUpdate, onToast }) {
 
 
   return (
-    <section id="battle" className="pt-10 sm:pt-14">
+    <section id="battle" className="pt-5 sm:pt-7">
       <SectionHeading
-        eyebrow="Case battle"
+        eyebrow="Битва"
         title="Битва кейсов"
-        description="Дуэль 1 на 1: каждый раунд вскрывает по кейсу с обеих сторон. Победитель забирает весь дроп — свой и чужой. В режиме «Андердог» побеждает тот, у кого сумма дешевле."
+        description="Дуэль 1 на 1: победитель забирает дроп обоих. В режиме «Андердог» побеждает более дешёвая сумма."
         action={
           <span className="chip !border-[#ffd166]/20 !text-[#ffd166]/75">
             <Icon name="flame" size={11} />
-            winner takes all
+            победитель забирает всё
           </span>
         }
       />
@@ -4796,7 +4838,7 @@ function WinterGarland({ className = '' }) {
     () =>
       Array.from({ length: 22 }, (_, index) => {
         const left = 3 + (index * 94) / 21
-        const top = 8 + Math.sin((left / 100) * Math.PI) * 14
+        const top = 4 + Math.sin((left / 100) * Math.PI) * 8
         const colors = ['#ffc83d', '#ff5d7a', '#7bdcff', '#ffe29a']
         return {
           left,
@@ -4968,34 +5010,34 @@ function WinterEventBar({ event, user, onNavigate, onOpenEvent }) {
   const snowflakes = Math.max(0, Math.trunc(Number(user?.winterEvent?.snowflakes) || 0))
   return (
     <div className="winter-bar relative z-30 border-b border-[#9fdcff]/20">
-      <div className="mx-auto flex max-w-[1540px] flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-6 xl:px-8">
+      <div className="mx-auto flex h-9 max-w-[1540px] items-center justify-between gap-2 px-3 sm:h-10 sm:px-6 xl:px-8">
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#bfe9ff]/30 bg-[#bfe9ff]/10 text-[#d8f4ff]">
-            <Icon name="snowflake" size={13} />
+            <Icon name="snowflake" size={12} />
           </span>
-          <span className="truncate text-[9px] font-black uppercase tracking-[0.16em] text-[#e4f7ff]">
+          <span className="truncate text-[9px] font-black uppercase tracking-[0.12em] text-[#e4f7ff]">
             {event.name}
           </span>
-          <span className="hidden truncate text-[9px] font-semibold text-[#bfe9ff]/65 sm:inline">
+          <span className="hidden truncate text-[9px] font-semibold text-[#bfe9ff]/65 md:inline">
             +{event.depositBonusPercent}% к пополнению · снежинки за кейсы
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[8px] font-bold uppercase tracking-[0.1em] text-[#bfe9ff]/55">
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="hidden text-[8px] font-bold uppercase tracking-[0.08em] text-[#bfe9ff]/55 lg:inline">
             до {endsAt.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}
           </span>
           <button
             type="button"
             onClick={() => onOpenEvent?.()}
-            className="flex items-center gap-1 rounded-lg border border-[#ffcf4d]/35 bg-[#ffcf4d]/12 px-2.5 py-1 text-[8px] font-black uppercase tracking-[0.1em] text-[#ffe6a3] transition hover:bg-[#ffcf4d]/20"
+            className="flex items-center gap-1 rounded-lg border border-[#ffcf4d]/35 bg-[#ffcf4d]/12 px-2.5 py-1 text-[8px] font-black uppercase tracking-[0.08em] text-[#ffe6a3] transition hover:bg-[#ffcf4d]/20"
           >
             <Icon name="snowflake" size={10} />
-            Снежинки: {formatSnowCost(snowflakes)}
+            {formatSnowCost(snowflakes)}
           </button>
           <button
             type="button"
             onClick={() => onNavigate('promos')}
-            className="rounded-lg border border-[#bfe9ff]/25 bg-[#bfe9ff]/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-[0.1em] text-[#e4f7ff] transition hover:bg-[#bfe9ff]/20"
+            className="hidden rounded-lg border border-[#bfe9ff]/25 bg-[#bfe9ff]/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-[0.08em] text-[#e4f7ff] transition hover:bg-[#bfe9ff]/20 sm:inline-flex"
           >
             Зимние промо
           </button>
@@ -5043,6 +5085,7 @@ function WinterEventModal({
   const [wheelRotation, setWheelRotation] = useState(0)
   const [wheelIndex, setWheelIndex] = useState(0)
   const [lastPrize, setLastPrize] = useState(null)
+  const [tab, setTab] = useState('roulette')
   const spinTimerRef = useRef(null)
   const spinSoundRef = useRef(null)
   const skinById = useMemo(
@@ -5271,7 +5314,7 @@ function WinterEventModal({
             </span>
             <div>
               <div className="text-[8px] font-black uppercase tracking-[0.2em] text-[#bfe9ff]/55">
-                Winter event
+                Зимний ивент
               </div>
               <h2 className="font-display text-[20px] font-black leading-tight tracking-[-0.03em] text-white sm:text-[24px]">
                 Снежный ивент
@@ -5288,11 +5331,8 @@ function WinterEventModal({
           </button>
         </div>
 
-        <p className="mt-3 text-[10px] leading-relaxed text-white/40">
-          Открывай кейсы и получай снежинки: за редкость и ещё 1 ❄ за каждые 15 единиц стоимости
-          дропа — примерно в 15 раз меньше суммы дропа. Победы в апгрейдах тоже приносят снежинки
-          пропорционально цене цели, а донат — 1 ❄ за каждые 50 пополнения. Крути снежную рулетку
-          бесконечно или забирай награды за прогресс.
+        <p className="mt-2 text-[11px] leading-relaxed text-white/42">
+          1 ❄ за каждые 15 единиц стоимости дропа + бонус за редкость. Апгрейды и донат тоже приносят снежинки.
         </p>
 
         <div className="mt-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4">
@@ -5336,11 +5376,41 @@ function WinterEventModal({
           </div>
         </div>
 
+        <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl border border-white/[0.07] bg-white/[0.02] p-1">
+          <button
+            type="button"
+            onClick={() => setTab('roulette')}
+            className={cx(
+              'flex h-8 items-center justify-center gap-2 rounded-lg text-[9px] font-black uppercase tracking-[0.08em] transition',
+              tab === 'roulette'
+                ? 'bg-[#ffcf4d]/[0.12] text-[#ffe6a3]'
+                : 'text-white/40 hover:bg-white/[0.04] hover:text-white/75',
+            )}
+          >
+            <Icon name="refresh" size={12} />
+            Рулетка · {wheels.length}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('rewards')}
+            className={cx(
+              'flex h-8 items-center justify-center gap-2 rounded-lg text-[9px] font-black uppercase tracking-[0.08em] transition',
+              tab === 'rewards'
+                ? 'bg-[#bfe9ff]/[0.1] text-[#d8f4ff]'
+                : 'text-white/40 hover:bg-white/[0.04] hover:text-white/75',
+            )}
+          >
+            <Icon name="gift" size={12} />
+            Награды · {claimedSet.size}/{rewards.length}
+          </button>
+        </div>
+
+        {tab === 'roulette' && (
         <div className="mt-4 rounded-2xl border border-[#ffcf4d]/20 bg-[#081224] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-[8px] font-black uppercase tracking-[0.18em] text-[#ffcf4d]/60">
-                Snow roulette · {wheels.length} wheels
+                Рулетка · {wheels.length} колёс
               </div>
               <div className="font-display text-[15px] font-black text-white">Снежная рулетка</div>
             </div>
@@ -5470,7 +5540,10 @@ function WinterEventModal({
             </div>
           </div>
         </div>
+        )}
 
+        {tab === 'rewards' && (
+        <>
         <div className="mt-5 flex items-center justify-between gap-2">
           <div className="text-[8px] font-black uppercase tracking-[0.18em] text-white/30">
             Награды за снежинки
@@ -5531,6 +5604,8 @@ function WinterEventModal({
             )
           })}
         </div>
+        </>
+        )}
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
           <button
@@ -5652,11 +5727,11 @@ function PromoSection({ promos, user, token, cases = [], event, onUpdate, onToas
   }
 
   return (
-    <section id="promos" className="pt-10 sm:pt-14">
+    <section id="promos" className="pt-5 sm:pt-7">
       <SectionHeading
-        eyebrow="PROMO CODES"
-        title="Промокоды и зимний ивент"
-        description="Активируй промокод и забери валюту, процент к следующему пополнению, гарант-апгрейды или бесплатный кейс. Когда владелец добавляет новый код, у вкладки «Промокоды» загорается восклицательный знак."
+        eyebrow="Промокоды"
+        title="Промокоды"
+        description="Активируй код и получи валюту, бонус к пополнению, гарант-апгрейды или бесплатный кейс."
       />
 
       {unseen > 0 && (
@@ -5973,7 +6048,8 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
   const [targetMinPrice, setTargetMinPrice] = useState('')
   const [targetMaxPrice, setTargetMaxPrice] = useState('')
   const [targetLimit, setTargetLimit] = useState(120)
-  const [shopOpen, setShopOpen] = useState(true)
+  const [shopOpen, setShopOpen] = useState(false)
+  const [inventoryOpen, setInventoryOpen] = useState(false)
   const [inventoryPage, setInventoryPage] = useState(0)
   const [spin, setSpin] = useState(null)
   const needleRef = useRef(null)
@@ -6294,245 +6370,50 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
         <div className="pointer-events-none absolute -right-24 top-8 h-72 w-72 rounded-full bg-lime/[0.075] blur-[110px]" />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-acid/60 to-transparent" />
 
-        <div className="relative hidden flex-col gap-5 px-4 pt-5 sm:px-6 sm:pt-6 lg:flex lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="live-dot h-1.5 w-1.5 rounded-full bg-acid" />
-              <span className="text-[9px] font-black uppercase tracking-[0.24em] text-acid/80">
-                AceDrop · Upgrade Arena
-              </span>
-              <span className="rounded-full border border-lime/20 bg-lime/[0.07] px-2 py-0.5 text-[7px] font-black uppercase tracking-[0.14em] text-lime">
-                дом-эдж 10%
-              </span>
-              {guaranteedCharges > 0 && (
-                <span className="rounded-full border border-[#c08bff]/30 bg-[#c08bff]/[0.1] px-2 py-0.5 text-[7px] font-black uppercase tracking-[0.12em] text-[#e2c7ff]">
-                  ⚡ Гарант ×{guaranteedCharges}
-                </span>
-              )}
-            </div>
-            <h2 className="mt-2.5 font-display text-[22px] font-black leading-[0.95] tracking-[-0.055em] text-white sm:text-[46px]">
+        <div className="relative flex flex-wrap items-center justify-between gap-2 px-4 pt-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="whitespace-nowrap font-display text-[16px] font-black tracking-[-0.04em] text-white sm:text-[22px]">
               АПГРЕЙД <span className="text-gradient">СКИНОВ</span>
             </h2>
-            <p className="mt-2 hidden max-w-2xl text-[11px] leading-relaxed text-white/40 sm:block sm:text-[12px]">
-              Главная арена AceDrop: объединяй до {UPGRADE_MAX_ITEMS} скинов и меняй их на более
-              дорогой предмет, запускай колесо шанса и забирай профит. Расчёт фиксируется на сервере и не
-              подменяется клиентом.
-            </p>
+            {guaranteedCharges > 0 && (
+              <span className="rounded-full border border-[#c08bff]/30 bg-[#c08bff]/[0.1] px-2 py-0.5 text-[7px] font-black uppercase tracking-[0.1em] text-[#e2c7ff]">
+                ⚡ Гарант ×{guaranteedCharges}
+              </span>
+            )}
           </div>
-
-          <div className="flex shrink-0 flex-col gap-2 lg:w-[360px]">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={fast}
-              onClick={onToggleFast}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={fast}
+            onClick={onToggleFast}
+            title="Скорость анимации колеса"
+            className={cx(
+              'flex h-8 shrink-0 items-center gap-2 rounded-lg border px-2.5 text-[8px] font-black uppercase tracking-[0.05em] transition',
+              fast
+                ? 'border-acid/35 bg-acid/[0.08] text-acid'
+                : 'border-white/[0.08] bg-white/[0.03] text-white/50 hover:border-acid/25 hover:text-white',
+            )}
+          >
+            <Icon name="bolt" size={11} />
+            <span className="hidden sm:inline">Быстрые анимации</span>
+            <span
               className={cx(
-                'flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left transition',
-                fast
-                  ? 'border-acid/35 bg-acid/[0.08]'
-                  : 'border-white/[0.08] bg-white/[0.03] hover:border-white/[0.16]',
+                'relative h-4 w-7 shrink-0 rounded-full border transition',
+                fast ? 'border-acid/40 bg-acid/30' : 'border-white/12 bg-white/[0.07]',
               )}
             >
-              <span className="min-w-0">
-                <span className="block text-[9px] font-black uppercase tracking-[0.12em] text-white/70">
-                  Быстрые анимации
-                </span>
-                <span className="mt-0.5 block text-[8px] font-semibold text-white/28">
-                  {fast ? 'Включены · ~0.5 сек' : 'Выключены · 3.5 сек'}
-                </span>
-              </span>
               <span
                 className={cx(
-                  'relative h-5 w-9 shrink-0 rounded-full border transition',
-                  fast ? 'border-acid/40 bg-acid/30' : 'border-white/12 bg-white/[0.07]',
+                  'absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full transition-all',
+                  fast ? 'left-[13px] bg-acid' : 'left-[2px] bg-white/40',
                 )}
-              >
-                <span
-                  className={cx(
-                    'absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full transition-all',
-                    fast ? 'left-[18px] bg-acid' : 'left-[2px] bg-white/40',
-                  )}
-                />
-              </span>
-            </button>
-
-            <div className="hidden gap-2 sm:grid sm:grid-cols-3">
-              <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-2.5 py-2.5">
-                <div className="text-[7px] font-black uppercase tracking-[0.14em] text-white/28">Цели</div>
-                <div className="mt-1 font-display text-[16px] font-black tabular-nums tracking-[-0.04em] text-white">
-                  {higherTargets.length}
-                </div>
-              </div>
-              <div className="rounded-xl border border-acid/[0.16] bg-acid/[0.055] px-2.5 py-2.5">
-                <div className="text-[7px] font-black uppercase tracking-[0.14em] text-acid/55">Профит</div>
-                <div className="mt-1 font-display text-[16px] font-black tabular-nums tracking-[-0.04em] text-acid">
-                  {profit > 0 ? `+${formatPrice(profit)}` : '—'}
-                </div>
-              </div>
-              <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-2.5 py-2.5">
-                <div className="text-[7px] font-black uppercase tracking-[0.14em] text-white/28">Множитель</div>
-                <div className="mt-1 font-display text-[16px] font-black tabular-nums tracking-[-0.04em] text-lime">
-                  {multiplier > 1 ? `×${multiplier.toFixed(multiplier >= 10 ? 0 : 1)}` : '—'}
-                </div>
-              </div>
-            </div>
-          </div>
+              />
+            </span>
+          </button>
         </div>
 
-        <div className="relative mt-0 grid gap-x-6 gap-y-5 border-t-0 border-white/[0.06] px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-6 lg:mt-5 lg:border-t lg:pt-6 lg:grid-cols-[1.12fr_.88fr]">
-          <div className="relative min-w-0 lg:border-r lg:border-white/[0.06] lg:pr-6">
-            <div className="pointer-events-none absolute right-0 top-0 h-72 w-72 rounded-full bg-acid/[0.045] blur-3xl" />
-
-            <div className="relative flex flex-col">
-              <div className="order-2 lg:order-none">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-md border border-acid/20 bg-acid/[0.07] text-[9px] font-black text-acid">
-                    1
-                  </span>
-                  <span className="text-[9px] font-black uppercase tracking-[0.17em] text-white/40">
-                    Ваши скины
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShopOpen((open) => !open)}
-                    className={cx(
-                      'flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[8px] font-black uppercase tracking-[0.05em] transition',
-                      shopOpen
-                        ? 'border-acid/35 bg-acid/10 text-acid'
-                        : 'border-white/[0.09] bg-white/[0.03] text-white/45 hover:border-acid/30 hover:text-acid',
-                    )}
-                  >
-                    <Icon name="bag" size={12} />
-                    {shopOpen ? 'Скрыть магазин' : 'Магазин'}
-                  </button>
-                  <span className="text-[9px] font-semibold text-white/24">
-                    {baseIds.length}/{UPGRADE_MAX_ITEMS} выбрано · {inventory.length} в инвентаре
-                  </span>
-                </div>
-              </div>
-
-              {inventory.length ? (
-                <>
-                <div className="mt-3 grid grid-cols-4 gap-1.5 sm:gap-2 sm:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6">
-                  {pagedInventory.map((item) => {
-                    const meta = RARITY[item.rarity] || RARITY.Common
-                    const selected = baseIds.includes(item.instanceId)
-                    const selectedIndex = baseIds.indexOf(item.instanceId)
-                    return (
-                      <button
-                        key={item.instanceId}
-                        type="button"
-                        data-sound="item"
-                        onClick={() => chooseBase(item)}
-                        disabled={upgrading}
-                        className={cx(
-                          'relative w-full overflow-hidden rounded-xl border text-left transition disabled:cursor-not-allowed disabled:opacity-60',
-                          selected
-                            ? 'border-acid/55 bg-acid/[0.07] shadow-[0_0_26px_rgba(53,255,135,.14)]'
-                            : 'border-white/[0.07] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.04]',
-                        )}
-                      >
-                        <SkinVisual skin={item} className="h-16 w-full sm:h-[74px]" showRarity={false} />
-                        <div className="p-1.5 sm:p-2">
-                          <div className="line-clamp-2 text-[7px] font-bold leading-tight text-white/78 sm:text-[8px]">
-                            {item.baseName || item.name}
-                          </div>
-                          <div className="mt-0.5 flex items-center justify-between gap-1 sm:mt-1">
-                            <span
-                              className="hidden truncate text-[6.5px] font-black uppercase tracking-[0.06em] sm:inline"
-                              style={{ color: meta.color }}
-                            >
-                              {meta.label}
-                            </span>
-                            <span className="shrink-0 text-[7px] font-extrabold tabular-nums text-white/40 sm:text-[8px]">
-                              {formatPrice(item.price)}
-                            </span>
-                          </div>
-                        </div>
-                        {selected && (
-                          <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-acid text-[9px] font-black text-[#041007]">
-                            {selectedIndex + 1}
-                          </span>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-                {inventoryPages > 1 && (
-                  <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setInventoryPage((page) => Math.max(0, page - 1))}
-                      disabled={safeInventoryPage <= 0}
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/[0.08] text-[10px] text-white/55 transition hover:border-acid/30 hover:text-acid disabled:opacity-25"
-                      aria-label="Предыдущая страница"
-                    >
-                      ←
-                    </button>
-                    <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
-                      {Array.from({ length: inventoryPages }).map((_, page) => (
-                        <button
-                          key={page}
-                          type="button"
-                          onClick={() => setInventoryPage(page)}
-                          className={cx(
-                            'h-6 min-w-6 rounded-md border px-1.5 text-[8px] font-black tabular-nums transition',
-                            safeInventoryPage === page
-                              ? 'border-acid/40 bg-acid/[0.12] text-acid'
-                              : 'border-white/[0.07] bg-white/[0.025] text-white/35 hover:text-white/70',
-                          )}
-                        >
-                          {page + 1}
-                        </button>
-                      ))}
-                    </div>
-                    <span className="shrink-0 text-[7px] font-bold tabular-nums text-white/28">
-                      {safeInventoryPage + 1}/{inventoryPages}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setInventoryPage((page) => Math.min(inventoryPages - 1, page + 1))
-                      }
-                      disabled={safeInventoryPage >= inventoryPages - 1}
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/[0.08] text-[10px] text-white/55 transition hover:border-acid/30 hover:text-acid disabled:opacity-25"
-                      aria-label="Следующая страница"
-                    >
-                      →
-                    </button>
-                  </div>
-                )}
-                </>
-              ) : (
-                <div className="mt-3 flex flex-col items-start gap-2 rounded-xl border border-dashed border-white/10 bg-white/[0.02] p-4">
-                  <div className="text-[11px] font-bold text-white/50">Инвентарь пуст</div>
-                  <div className="text-[10px] leading-relaxed text-white/28">
-                    Для апгрейда нужен хотя бы один скин. Открой кейс или купи его в магазине.
-                  </div>
-                  <div className="mt-1 flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => document.getElementById('cases')?.scrollIntoView({ behavior: 'smooth' })}
-                      className="btn-ghost !py-2 !text-[10px]"
-                    >
-                      К кейсам
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => document.getElementById('store-promo')?.scrollIntoView({ behavior: 'smooth' })}
-                      className="btn-ghost !border-acid/15 !py-2 !text-[10px] !text-acid"
-                    >
-                      В магазин
-                    </button>
-                  </div>
-                </div>
-              )}
-              </div>
-
-              <div className="order-1 mt-0 grid grid-cols-[minmax(0,1fr)_150px_minmax(0,1fr)] items-start gap-1.5 sm:grid-cols-[minmax(0,1fr)_190px_minmax(0,1fr)] sm:gap-3 lg:order-none lg:mt-4 md:grid-cols-[minmax(0,1fr)_260px_minmax(0,1fr)] md:items-center md:gap-4">
+        <div className="relative mx-3 mt-3 rounded-2xl border border-white/[0.07] bg-black/20 px-2 py-3 sm:mx-6 sm:px-5 sm:py-4">
+            <div className="grid grid-cols-[minmax(0,1fr)_150px_minmax(0,1fr)] items-start gap-1.5 sm:grid-cols-[minmax(0,1fr)_200px_minmax(0,1fr)] sm:gap-4 md:grid-cols-[minmax(0,1fr)_260px_minmax(0,1fr)] md:items-center md:gap-6">
                 <div className="col-start-1 row-start-1 min-w-0">
                   <div className="mb-1.5 flex items-center justify-between gap-1">
                     <span className="text-[8px] font-black uppercase tracking-[0.14em] text-white/28">
@@ -6779,6 +6660,176 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                     </div>
                   )}
                 </div>
+              </div>
+
+        </div>
+
+        <div className="relative mt-3 grid gap-x-6 gap-y-5 px-4 pb-5 sm:px-6 sm:pb-6 lg:grid-cols-[1.12fr_.88fr]">
+          <div className="relative min-w-0 lg:border-r lg:border-white/[0.06] lg:pr-6">
+            <div className="pointer-events-none absolute right-0 top-0 h-72 w-72 rounded-full bg-acid/[0.045] blur-3xl" />
+
+            <div className="relative flex flex-col">
+              <div className="order-2 lg:order-none">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-md border border-acid/20 bg-acid/[0.07] text-[9px] font-black text-acid">
+                    1
+                  </span>
+                  <span className="text-[9px] font-black uppercase tracking-[0.17em] text-white/40">
+                    Ваши скины
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setInventoryOpen((open) => !open)}
+                    className={cx(
+                      'flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[8px] font-black uppercase tracking-[0.05em] transition',
+                      inventoryOpen
+                        ? 'border-acid/35 bg-acid/10 text-acid'
+                        : 'border-white/[0.09] bg-white/[0.03] text-white/55 hover:border-acid/30 hover:text-acid',
+                    )}
+                  >
+                    <Icon name={inventoryOpen ? 'x' : 'archive'} size={12} />
+                    {inventoryOpen ? 'Скрыть инвентарь' : 'Выбрать скины'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShopOpen((open) => !open)}
+                    className={cx(
+                      'flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[8px] font-black uppercase tracking-[0.05em] transition',
+                      shopOpen
+                        ? 'border-acid/35 bg-acid/10 text-acid'
+                        : 'border-white/[0.09] bg-white/[0.03] text-white/55 hover:border-acid/30 hover:text-acid',
+                    )}
+                  >
+                    <Icon name="bag" size={12} />
+                    {shopOpen ? 'Скрыть магазин' : 'Магазин'}
+                  </button>
+                  <span className="text-[9px] font-semibold text-white/35">
+                    {baseIds.length}/${UPGRADE_MAX_ITEMS} · {inventory.length} шт.
+                  </span>
+                </div>
+              </div>
+
+              <div className={inventoryOpen ? 'mt-3' : 'hidden'}>
+              {inventory.length ? (
+                <>
+                <div className="mt-3 grid grid-cols-4 gap-1.5 sm:gap-2 sm:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6">
+                  {pagedInventory.map((item) => {
+                    const meta = RARITY[item.rarity] || RARITY.Common
+                    const selected = baseIds.includes(item.instanceId)
+                    const selectedIndex = baseIds.indexOf(item.instanceId)
+                    return (
+                      <button
+                        key={item.instanceId}
+                        type="button"
+                        data-sound="item"
+                        onClick={() => chooseBase(item)}
+                        disabled={upgrading}
+                        className={cx(
+                          'relative w-full overflow-hidden rounded-xl border text-left transition disabled:cursor-not-allowed disabled:opacity-60',
+                          selected
+                            ? 'border-acid/55 bg-acid/[0.07] shadow-[0_0_26px_rgba(53,255,135,.14)]'
+                            : 'border-white/[0.07] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.04]',
+                        )}
+                      >
+                        <SkinVisual skin={item} className="h-16 w-full sm:h-[74px]" showRarity={false} />
+                        <div className="p-1.5 sm:p-2">
+                          <div className="line-clamp-2 text-[7px] font-bold leading-tight text-white/78 sm:text-[8px]">
+                            {item.baseName || item.name}
+                          </div>
+                          <div className="mt-0.5 flex items-center justify-between gap-1 sm:mt-1">
+                            <span
+                              className="hidden truncate text-[6.5px] font-black uppercase tracking-[0.06em] sm:inline"
+                              style={{ color: meta.color }}
+                            >
+                              {meta.label}
+                            </span>
+                            <span className="shrink-0 text-[7px] font-extrabold tabular-nums text-white/40 sm:text-[8px]">
+                              {formatPrice(item.price)}
+                            </span>
+                          </div>
+                        </div>
+                        {selected && (
+                          <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-acid text-[9px] font-black text-[#041007]">
+                            {selectedIndex + 1}
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+                {inventoryPages > 1 && (
+                  <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setInventoryPage((page) => Math.max(0, page - 1))}
+                      disabled={safeInventoryPage <= 0}
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/[0.08] text-[10px] text-white/55 transition hover:border-acid/30 hover:text-acid disabled:opacity-25"
+                      aria-label="Предыдущая страница"
+                    >
+                      ←
+                    </button>
+                    <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
+                      {Array.from({ length: inventoryPages }).map((_, page) => (
+                        <button
+                          key={page}
+                          type="button"
+                          onClick={() => setInventoryPage(page)}
+                          className={cx(
+                            'h-6 min-w-6 rounded-md border px-1.5 text-[8px] font-black tabular-nums transition',
+                            safeInventoryPage === page
+                              ? 'border-acid/40 bg-acid/[0.12] text-acid'
+                              : 'border-white/[0.07] bg-white/[0.025] text-white/35 hover:text-white/70',
+                          )}
+                        >
+                          {page + 1}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="shrink-0 text-[7px] font-bold tabular-nums text-white/28">
+                      {safeInventoryPage + 1}/{inventoryPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInventoryPage((page) => Math.min(inventoryPages - 1, page + 1))
+                      }
+                      disabled={safeInventoryPage >= inventoryPages - 1}
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/[0.08] text-[10px] text-white/55 transition hover:border-acid/30 hover:text-acid disabled:opacity-25"
+                      aria-label="Следующая страница"
+                    >
+                      →
+                    </button>
+                  </div>
+                )}
+                </>
+              ) : (
+                <div className="mt-3 flex flex-col items-start gap-2 rounded-xl border border-dashed border-white/10 bg-white/[0.02] p-4">
+                  <div className="text-[11px] font-bold text-white/50">Инвентарь пуст</div>
+                  <div className="text-[10px] leading-relaxed text-white/28">
+                    Для апгрейда нужен хотя бы один скин. Открой кейс или купи его в магазине.
+                  </div>
+                  <div className="mt-1 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => document.getElementById('cases')?.scrollIntoView({ behavior: 'smooth' })}
+                      className="btn-ghost !py-2 !text-[10px]"
+                    >
+                      К кейсам
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => document.getElementById('store-promo')?.scrollIntoView({ behavior: 'smooth' })}
+                      className="btn-ghost !border-acid/15 !py-2 !text-[10px] !text-acid"
+                    >
+                      В магазин
+                    </button>
+                  </div>
+                </div>
+              )}
+              </div>
               </div>
 
               <div className="order-3 mt-3 sm:mt-5 lg:order-none">
@@ -7270,55 +7321,51 @@ function InventorySection({ user, onSell, onSellMany, onWithdraw }) {
   }
 
   return (
-    <section id="inventory" className="pt-10 sm:pt-14">
+    <section id="inventory" className="pt-5 sm:pt-7">
       <SectionHeading
-        eyebrow="Your inventory"
+        eyebrow="Инвентарь"
         title="Инвентарь"
-        description={`Выпавшие и купленные скины хранятся здесь. Продай предмет за ${gameUnit()} или нажми «Вывести».`}
+        description={`Продавай скины за ${gameUnit()} или выводи предметы.`}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="rounded-xl border border-white/[0.07] bg-white/[0.035] px-3 py-2">
-              <div className="text-[7px] font-bold uppercase tracking-[0.14em] text-white/26">Стоимость</div>
-              <div className="mt-0.5 text-[11px] font-extrabold tabular-nums text-acid">
-                {formatGold(totalValue)}
-              </div>
+            <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.07] bg-white/[0.03] px-2.5 py-1.5 text-[10px]">
+              <span className="font-bold text-white/35">Стоимость</span>
+              <span className="font-extrabold tabular-nums text-acid">{formatGold(totalValue)}</span>
             </div>
-            <div className="rounded-xl border border-white/[0.07] bg-white/[0.035] px-3 py-2">
-              <div className="text-[7px] font-bold uppercase tracking-[0.14em] text-white/26">Предметов</div>
-              <div className="mt-0.5 text-[11px] font-extrabold tabular-nums text-white/72">
-                {user.inventory.length}
-              </div>
+            <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.07] bg-white/[0.03] px-2.5 py-1.5 text-[10px]">
+              <span className="font-bold text-white/35">Предметов</span>
+              <span className="font-extrabold tabular-nums text-white/75">{user.inventory.length}</span>
             </div>
           </div>
         }
       />
 
-      <div className="rounded-[24px] border border-white/[0.075] bg-panel p-3 sm:p-5">
-        <div className="flex flex-col gap-3 border-b border-white/[0.06] pb-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
+      <div className="rounded-[20px] border border-white/[0.075] bg-panel p-3 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
+          <div className="no-scrollbar flex gap-1 overflow-x-auto">
             {INVENTORY_FILTERS.map((option) => (
               <button
                 key={option.id}
                 type="button"
                 onClick={() => setFilter(option.id)}
                 className={cx(
-                  'shrink-0 rounded-lg border px-3 py-1.5 text-[9px] font-extrabold transition',
+                  'shrink-0 rounded-lg border px-2.5 py-1.5 text-[8.5px] font-extrabold transition',
                   filter === option.id
                     ? 'border-acid/30 bg-acid/10 text-acid'
-                    : 'border-white/[0.07] bg-white/[0.025] text-white/35 hover:border-white/[0.14] hover:text-white/65',
+                    : 'border-white/[0.07] bg-white/[0.025] text-white/40 hover:border-white/[0.14] hover:text-white/70',
                 )}
               >
                 {option.label}
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2 text-[8px] font-bold uppercase tracking-[0.12em] text-white/22">
-            <Icon name="shield" size={11} />
-            демо-инвентарь · без вывода
+          <div className="flex items-center gap-2 text-[8px] font-semibold text-white/28">
+            <Icon name="shield" size={11} className="text-acid/45" />
+            <span>Показано {items.length} из {user.inventory.length}</span>
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
           <PriceSortControls
             sort={sort}
             onSortChange={setSort}
@@ -7327,16 +7374,13 @@ function InventorySection({ user, onSell, onSellMany, onWithdraw }) {
             onMinPriceChange={setMinPrice}
             onMaxPriceChange={setMaxPrice}
           />
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[8px] font-semibold text-white/24">
-              Показано {items.length} из {user.inventory.length}
-            </span>
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={toggleSelectMode}
               disabled={!user.inventory.length || sellingAll}
               className={cx(
-                'flex items-center gap-1.5 rounded-lg border px-3 py-2 text-[9px] font-extrabold transition disabled:cursor-not-allowed disabled:opacity-35',
+                'flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[8px] font-extrabold transition disabled:cursor-not-allowed disabled:opacity-35',
                 selectMode
                   ? 'border-acid/40 bg-acid/[0.1] text-acid'
                   : 'border-white/[0.1] bg-white/[0.035] text-white/55 hover:border-acid/30 hover:text-acid',
@@ -7349,7 +7393,7 @@ function InventorySection({ user, onSell, onSellMany, onWithdraw }) {
               type="button"
               onClick={() => setConfirmSellAll(true)}
               disabled={!user.inventory.length || sellingAll || Boolean(sellingId)}
-              className="flex items-center gap-1.5 rounded-lg border border-[#ff5d7a]/25 bg-[#ff5d7a]/[0.07] px-3 py-2 text-[9px] font-extrabold text-[#ff9aac] transition hover:border-[#ff5d7a]/40 hover:bg-[#ff5d7a]/[0.12] disabled:cursor-not-allowed disabled:opacity-35"
+              className="flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.09] bg-white/[0.02] px-2.5 text-[8px] font-extrabold text-white/45 transition hover:border-[#ff5d7a]/35 hover:text-[#ff9aac] disabled:cursor-not-allowed disabled:opacity-35"
             >
               <Icon name="tag" size={12} />
               Продать всё
@@ -7358,8 +7402,8 @@ function InventorySection({ user, onSell, onSellMany, onWithdraw }) {
         </div>
 
         {selectMode && (
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-acid/20 bg-acid/[0.055] px-3 py-2.5">
-            <span className="text-[9px] font-semibold text-white/55">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-acid/20 bg-acid/[0.055] px-3 py-2">
+            <span className="text-[9px] font-semibold text-white/60">
               Выбрано:{' '}
               <span className="font-black text-acid">
                 {selectedItems.length}{' '}
@@ -7367,12 +7411,12 @@ function InventorySection({ user, onSell, onSellMany, onWithdraw }) {
               </span>{' '}
               · {formatGold(selectedValue)}
             </span>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setSelectedIds(items.map((item) => item.instanceId))}
                 disabled={!items.length || sellingAll}
-                className="rounded-lg border border-white/[0.09] px-2.5 py-2 text-[8px] font-bold text-white/45 transition hover:border-white/20 hover:text-white/75 disabled:opacity-35"
+                className="rounded-lg border border-white/[0.09] px-2.5 py-1.5 text-[8px] font-bold text-white/45 transition hover:border-white/20 hover:text-white/75 disabled:opacity-35"
               >
                 Выбрать все видимые
               </button>
@@ -7380,7 +7424,7 @@ function InventorySection({ user, onSell, onSellMany, onWithdraw }) {
                 type="button"
                 onClick={() => setSelectedIds([])}
                 disabled={!selectedIds.length || sellingAll}
-                className="rounded-lg border border-white/[0.09] px-2.5 py-2 text-[8px] font-bold text-white/45 transition hover:border-white/20 hover:text-white/75 disabled:opacity-35"
+                className="rounded-lg border border-white/[0.09] px-2.5 py-1.5 text-[8px] font-bold text-white/45 transition hover:border-white/20 hover:text-white/75 disabled:opacity-35"
               >
                 Снять
               </button>
@@ -7388,7 +7432,7 @@ function InventorySection({ user, onSell, onSellMany, onWithdraw }) {
                 type="button"
                 onClick={sellSelected}
                 disabled={!selectedIds.length || sellingAll || Boolean(sellingId)}
-                className="flex items-center gap-1.5 rounded-lg border border-[#ff5d7a]/30 bg-[#ff5d7a]/[0.1] px-3 py-2 text-[9px] font-black uppercase tracking-[0.05em] text-[#ff9aac] transition hover:bg-[#ff5d7a]/[0.16] disabled:cursor-not-allowed disabled:opacity-35"
+                className="flex items-center gap-1.5 rounded-lg border border-[#ff5d7a]/30 bg-[#ff5d7a]/[0.1] px-2.5 py-1.5 text-[8px] font-black uppercase tracking-[0.04em] text-[#ff9aac] transition hover:bg-[#ff5d7a]/[0.16] disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <Icon name="tag" size={12} />
                 {sellingAll ? 'Продаём...' : 'Продать выбранные'}
@@ -7398,7 +7442,7 @@ function InventorySection({ user, onSell, onSellMany, onWithdraw }) {
         )}
 
         {confirmSellAll && (
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#ff5d7a]/25 bg-[#ff5d7a]/[0.06] px-3 py-2.5">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#ff5d7a]/25 bg-[#ff5d7a]/[0.06] px-3 py-2">
             <span className="text-[9px] font-semibold leading-relaxed text-[#ffb3c0]">
               Продать весь инвентарь: {user.inventory.length}{' '}
               {plural(user.inventory.length, ['предмет', 'предмета', 'предметов'])} за{' '}
@@ -7409,7 +7453,7 @@ function InventorySection({ user, onSell, onSellMany, onWithdraw }) {
                 type="button"
                 onClick={sellAll}
                 disabled={sellingAll}
-                className="rounded-lg border border-[#ff5d7a]/35 bg-[#ff5d7a]/[0.12] px-3 py-2 text-[9px] font-black uppercase tracking-[0.06em] text-[#ff9aac] transition hover:bg-[#ff5d7a]/20 disabled:opacity-40"
+                className="rounded-lg border border-[#ff5d7a]/35 bg-[#ff5d7a]/[0.12] px-3 py-1.5 text-[8px] font-black uppercase tracking-[0.06em] text-[#ff9aac] transition hover:bg-[#ff5d7a]/20 disabled:opacity-40"
               >
                 {sellingAll ? 'Продаём...' : 'Да, продать'}
               </button>
@@ -7417,7 +7461,7 @@ function InventorySection({ user, onSell, onSellMany, onWithdraw }) {
                 type="button"
                 onClick={() => setConfirmSellAll(false)}
                 disabled={sellingAll}
-                className="rounded-lg border border-white/[0.08] px-3 py-2 text-[9px] font-bold text-white/40 transition hover:text-white disabled:opacity-40"
+                className="rounded-lg border border-white/[0.08] px-3 py-1.5 text-[8px] font-bold text-white/40 transition hover:text-white disabled:opacity-40"
               >
                 Отмена
               </button>
@@ -7426,7 +7470,7 @@ function InventorySection({ user, onSell, onSellMany, onWithdraw }) {
         )}
 
         {items.length ? (
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
             {items.map((item) => {
               const meta = RARITY[item.rarity] || RARITY.Common
               const isSelling = sellingId === item.instanceId
@@ -7450,69 +7494,73 @@ function InventorySection({ user, onSell, onSellMany, onWithdraw }) {
                       : undefined
                   }
                   className={cx(
-                    'group relative overflow-hidden rounded-2xl border bg-[#0b120d] transition duration-200',
+                    'group relative overflow-hidden rounded-xl border bg-[#0b120d] transition duration-200',
                     selectMode && 'cursor-pointer',
                     selected
-                      ? 'border-acid/55 bg-acid/[0.04] shadow-[0_0_28px_rgba(53,255,135,.12)]'
-                      : 'border-white/[0.075] hover:border-white/[0.15] hover:shadow-[0_18px_45px_rgba(0,0,0,.28)]',
+                      ? 'border-acid/55 bg-acid/[0.04] shadow-[0_0_24px_rgba(53,255,135,.12)]'
+                      : 'border-white/[0.075] hover:border-white/[0.16]',
                   )}
-                  style={{ '--rarity-border': `${meta.color}30` }}
                 >
-                  <SkinVisual skin={item} className="h-28 w-full sm:h-32" />
+                  <SkinVisual skin={item} className="h-[72px] w-full sm:h-[80px]" showRarity={false} />
+                  <span
+                    className="absolute left-1.5 top-1.5 h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: meta.color }}
+                    title={meta.ru || meta.label}
+                  />
                   {selectMode && (
                     <span
                       className={cx(
-                        'absolute right-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-lg border transition',
+                        'absolute right-1.5 top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-md border transition',
                         selected
                           ? 'border-acid bg-acid text-[#041007]'
-                          : 'border-white/30 bg-black/50 text-white/35',
+                          : 'border-white/30 bg-black/55 text-white/35',
                       )}
                     >
-                      {selected && <Icon name="check" size={14} strokeWidth={3} />}
+                      {selected && <Icon name="check" size={12} strokeWidth={3} />}
                     </span>
                   )}
-                  <div className="p-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="truncate text-[11px] font-extrabold text-white">{item.name}</h3>
-                        <div className="mt-0.5 text-[8px] font-semibold text-white/28">{item.weapon}</div>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <div className="text-[10px] font-extrabold tabular-nums" style={{ color: meta.color }}>
-                          {formatPrice(item.price)}
-                        </div>
-                        <div className="mt-0.5 text-[7px] font-bold uppercase tracking-[0.08em] text-white/20">
-                          sell price
-                        </div>
-                      </div>
+                  <div className="p-2">
+                    <h3 className="truncate text-[10px] font-extrabold text-white" title={item.name}>
+                      {item.name}
+                    </h3>
+                    <div className="mt-0.5 flex items-center justify-between gap-1">
+                      <span
+                        className="truncate text-[6.5px] font-black uppercase tracking-[0.04em]"
+                        style={{ color: meta.color }}
+                      >
+                        {meta.ru || meta.label}
+                      </span>
+                      <span className="shrink-0 text-[9px] font-extrabold tabular-nums text-white/75">
+                        {formatPrice(item.price)}
+                      </span>
                     </div>
-
                     {selectMode ? (
-                      <div className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-2 text-center text-[8px] font-bold text-white/35">
-                        {selected ? 'Выбран для продажи' : 'Нажмите, чтобы выделить'}
+                      <div className="mt-1.5 rounded-md border border-white/[0.06] bg-white/[0.02] py-1 text-center text-[7.5px] font-bold text-white/40">
+                        {selected ? 'Выбран' : 'Выбрать'}
                       </div>
                     ) : (
-                      <div className="mt-3 grid grid-cols-[1fr_auto] gap-1.5">
+                      <div className="mt-1.5 flex gap-1">
                         <button
                           type="button"
                           onClick={() => sell(item)}
                           disabled={Boolean(sellingId)}
-                          className="flex items-center justify-center gap-1.5 rounded-lg border border-acid/22 bg-acid/[0.08] px-2 py-2 text-[9px] font-extrabold text-acid transition hover:bg-acid hover:text-[#041007] disabled:opacity-40"
+                          className="flex h-7 min-w-0 flex-1 items-center justify-center gap-1 rounded-md border border-acid/22 bg-acid/[0.08] px-1.5 text-[8px] font-extrabold text-acid transition hover:bg-acid hover:text-[#041007] disabled:opacity-40"
                         >
                           {isSelling ? (
                             <span className="spin-ring h-3 w-3 rounded-full border-2 border-current/30 border-t-current" />
                           ) : (
-                            <Icon name="tag" size={12} />
+                            <Icon name="tag" size={10} />
                           )}
                           Продать
                         </button>
                         <button
                           type="button"
                           onClick={() => onWithdraw(item)}
-                          className="flex items-center justify-center gap-1.5 rounded-lg border border-white/[0.09] bg-white/[0.03] px-2.5 py-2 text-[9px] font-extrabold text-white/48 transition hover:border-white/20 hover:text-white"
+                          aria-label="Вывести предмет"
+                          title="Вывести"
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/[0.09] bg-white/[0.03] text-white/45 transition hover:border-white/20 hover:text-white"
                         >
-                          <Icon name="download" size={12} />
-                          Вывести
+                          <Icon name="download" size={11} />
                         </button>
                       </div>
                     )}
@@ -7522,43 +7570,33 @@ function InventorySection({ user, onSell, onSellMany, onWithdraw }) {
             })}
           </div>
         ) : (
-          <div className="flex min-h-[270px] flex-col items-center justify-center px-6 text-center">
-            <div className="relative flex h-24 w-24 items-center justify-center rounded-3xl border border-acid/12 bg-acid/[0.035]">
-              <div className="absolute inset-3 rounded-2xl border border-dashed border-acid/15" />
-              <Icon name="archive" size={32} className="text-acid/40" />
+          <div className="flex flex-col items-center justify-center px-6 py-8 text-center">
+            <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl border border-acid/12 bg-acid/[0.035]">
+              <Icon name="archive" size={22} className="text-acid/40" />
             </div>
-            <h3 className="mt-4 font-display text-[16px] font-extrabold text-white/75">
+            <h3 className="mt-3 font-display text-[14px] font-extrabold text-white/75">
               {user.inventory.length ? 'Под фильтр ничего не попало' : 'Пока здесь пусто'}
             </h3>
-            <p className="mt-1.5 max-w-sm text-[10px] leading-relaxed text-white/28">
+            <p className="mt-1 max-w-sm text-[10px] leading-relaxed text-white/32">
               {user.inventory.length
-                ? 'Попробуйте выбрать другой фильтр или откройте ещё один кейс.'
-                : 'Открой первый кейс или загляни в магазин скинов — всё, что выпадет, появится здесь.'}
+                ? 'Попробуй другой фильтр или открой ещё один кейс.'
+                : 'Открой первый кейс или загляни в магазин — всё выпавшее появится здесь.'}
             </p>
-            <div className="mt-4 flex gap-2">
-              <button
-                type="button"
-                onClick={() => document.getElementById('cases')?.scrollIntoView({ behavior: 'smooth' })}
-                className="btn-acid !px-4 !py-2.5 !text-[10px]"
-              >
-                <Icon name="box" size={14} />
-                Открыть кейс
-              </button>
-              <button
-                type="button"
-                onClick={() => document.getElementById('store-promo')?.scrollIntoView({ behavior: 'smooth' })}
-                className="btn-ghost !py-2.5 !text-[10px]"
-              >
-                <Icon name="bag" size={14} />
-                Магазин
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => document.getElementById('cases')?.scrollIntoView({ behavior: 'smooth' })}
+              className="btn-acid mt-3 !px-4 !py-2 !text-[9px]"
+            >
+              <Icon name="box" size={13} />
+              Открыть кейс
+            </button>
           </div>
         )}
       </div>
     </section>
   )
 }
+
 
 /* ------------------------------------------------------------------ */
 /*  Store promo & footer                                               */
@@ -7569,7 +7607,7 @@ function StorePromo({ catalog, onStore }) {
   const second = catalog.find((skin) => skin.id === 'butterfly-dragon-glass') || catalog[Math.max(0, catalog.length - 2)]
 
   return (
-    <section id="store-promo" className="pt-10 sm:pt-14">
+    <section id="store-promo" className="pt-5 sm:pt-7">
       <div className="relative overflow-hidden rounded-[24px] border border-white/[0.09] bg-[#0c140e]">
         <div className="absolute inset-0 bg-grid-faint opacity-40" />
         <div className="absolute -right-16 -top-24 h-80 w-80 rounded-full bg-acid/12 blur-[90px]" />
@@ -10236,7 +10274,7 @@ function ApplicationsSection({ applications, user, token, onUpdate, onToast }) {
   }, {})
 
   return (
-    <section id="requests" className="pt-10 sm:pt-14">
+    <section id="requests" className="pt-5 sm:pt-7">
       <SectionHeading
         eyebrow="REQUESTS"
         title="Центр заявок"
@@ -10856,7 +10894,7 @@ function SettingsSection({
   }
 
   return (
-    <section id="settings" className="pt-10 sm:pt-14">
+    <section id="settings" className="pt-5 sm:pt-7">
       <SectionHeading
         eyebrow="ACCOUNT SETTINGS"
         title="Настройки"
@@ -12041,7 +12079,7 @@ export default function App() {
         />
       )}
       {WINTER_THEME && (
-        <WinterGarland className="relative z-20 mx-auto max-w-[1540px] px-3 sm:px-6 xl:px-8" />
+        <WinterGarland className="relative z-20 mx-auto hidden max-w-[1540px] px-3 sm:block sm:px-6 xl:px-8" />
       )}
 
       <main className="relative mx-auto max-w-[1540px] px-3 pb-28 sm:px-6 xl:pb-10 xl:px-8">

@@ -1086,7 +1086,7 @@ body.winter-theme .case-card::before {
 /* Гирлянда */
 .winter-garland {
   position: relative;
-  height: 38px;
+  height: 24px;
   width: 100%;
   pointer-events: none;
   overflow: hidden;
@@ -1116,8 +1116,8 @@ body.winter-theme .case-card::before {
 
 .winter-garland-star {
   position: absolute;
-  top: 2px;
-  font-size: 18px;
+  top: 0;
+  font-size: 13px;
   line-height: 1;
   color: #ffd76a;
   text-shadow: 0 0 14px rgba(255, 200, 61, 0.9);
@@ -1126,8 +1126,8 @@ body.winter-theme .case-card::before {
 
 .winter-garland-gift {
   position: absolute;
-  top: -2px;
-  font-size: 20px;
+  top: -5px;
+  font-size: 15px;
   filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.35));
 }
 
@@ -1216,18 +1216,8 @@ body.winter-theme .case-card::before {
 }
 
 @media (max-width: 900px) {
-  .winter-deco-tree,
-  .winter-deco-snowman {
-    font-size: 72px;
-    opacity: 0.1;
-  }
-
-  .winter-garland {
-    height: 30px;
-  }
-
-  .winter-garland-gift {
-    font-size: 16px;
+  .winter-deco span {
+    display: none;
   }
 }
 
