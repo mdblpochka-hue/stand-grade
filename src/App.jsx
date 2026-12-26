@@ -6049,7 +6049,6 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
   const [targetMaxPrice, setTargetMaxPrice] = useState('')
   const [targetLimit, setTargetLimit] = useState(120)
   const [shopOpen, setShopOpen] = useState(false)
-  const [inventoryOpen, setInventoryOpen] = useState(false)
   const [targetPickerOpen, setTargetPickerOpen] = useState(false)
   const [inventoryPage, setInventoryPage] = useState(0)
   const [spin, setSpin] = useState(null)
@@ -6363,7 +6362,6 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
     }
   }
 
-  useEscape(() => setInventoryOpen(false), inventoryOpen)
   useEscape(() => setTargetPickerOpen(false), targetPickerOpen)
   useEscape(() => setShopOpen(false), shopOpen)
 
@@ -6474,20 +6472,6 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                   <span className="text-[8px] leading-tight text-white/30">Выберите до {UPGRADE_MAX_ITEMS} предметов</span>
                 </div>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  if (upgrading) return
-                  setShopOpen(false)
-                  setTargetPickerOpen(false)
-                  setInventoryOpen(true)
-                }}
-                disabled={upgrading}
-                className="mt-2 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.09] bg-white/[0.03] text-[8px] font-black uppercase tracking-[0.05em] text-white/55 transition hover:border-acid/30 hover:text-acid disabled:opacity-40"
-              >
-                <Icon name="archive" size={12} />
-                {baseItems.length ? 'Изменить скины' : 'Выбрать скины'}
-              </button>
             </div>
 
             <div className="order-3 min-w-0 sm:col-start-3 sm:row-start-1">
@@ -6521,7 +6505,6 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
                 type="button"
                 onClick={() => {
                   if (upgrading || !baseItems.length) return
-                  setInventoryOpen(false)
                   setShopOpen(false)
                   setTargetPickerOpen(true)
                 }}
@@ -6769,6 +6752,102 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
               </span>
             </div>
           </div>
+
+          <div className="mt-3 border-t border-white/[0.06] pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[8px] font-black uppercase tracking-[0.12em] text-white/35">
+                  Инвентарь
+                </span>
+                <span className="text-[9px] font-semibold text-white/35">
+                  {baseIds.length}/{UPGRADE_MAX_ITEMS} выбрано · {inventory.length} шт.
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShopOpen(true)}
+                  className="flex h-7 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[8px] font-black uppercase tracking-[0.05em] text-white/50 transition hover:border-acid/30 hover:text-acid"
+                >
+                  <Icon name="bag" size={11} />
+                  Магазин
+                </button>
+                {inventoryPages > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setInventoryPage((page) => Math.max(0, page - 1))}
+                      disabled={safeInventoryPage <= 0}
+                      className="flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.08] text-[11px] text-white/55 transition hover:border-acid/30 hover:text-acid disabled:opacity-25"
+                      aria-label="Предыдущая страница"
+                    >
+                      ←
+                    </button>
+                    <span className="text-[8px] font-bold tabular-nums text-white/35">
+                      {safeInventoryPage + 1}/{inventoryPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setInventoryPage((page) => Math.min(inventoryPages - 1, page + 1))}
+                      disabled={safeInventoryPage >= inventoryPages - 1}
+                      className="flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.08] text-[11px] text-white/55 transition hover:border-acid/30 hover:text-acid disabled:opacity-25"
+                      aria-label="Следующая страница"
+                    >
+                      →
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+            {inventory.length ? (
+              <div className="mt-2 grid grid-cols-4 gap-1.5 sm:grid-cols-6 md:grid-cols-8 xl:grid-cols-10">
+                {pagedInventory.map((item) => {
+                  const meta = RARITY[item.rarity] || RARITY.Common
+                  const selected = baseIds.includes(item.instanceId)
+                  const selectedIndex = baseIds.indexOf(item.instanceId)
+                  return (
+                    <button
+                      key={item.instanceId}
+                      type="button"
+                      data-sound="item"
+                      onClick={() => chooseBase(item)}
+                      disabled={upgrading}
+                      className={cx(
+                        'relative overflow-hidden rounded-lg border text-left transition disabled:opacity-60',
+                        selected
+                          ? 'border-acid/60 bg-acid/[0.08] shadow-[0_0_18px_rgba(53,255,135,.12)]'
+                          : 'border-white/[0.07] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.04]',
+                      )}
+                    >
+                      <SkinVisual skin={item} className="h-12 w-full sm:h-14" showRarity={false} />
+                      <div className="px-1.5 py-1">
+                        <div className="truncate text-[7px] font-bold text-white/78">
+                          {item.baseName || item.name}
+                        </div>
+                        <div className="mt-0.5 flex items-center justify-between gap-1">
+                          <span className="truncate text-[6px] font-black uppercase" style={{ color: meta.color }}>
+                            {meta.ru || meta.label}
+                          </span>
+                          <span className="shrink-0 text-[7px] font-extrabold tabular-nums text-white/45">
+                            {formatPrice(item.price)}
+                          </span>
+                        </div>
+                      </div>
+                      {selected && (
+                        <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-acid text-[8px] font-black text-[#041007]">
+                          {selectedIndex + 1}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="mt-2 rounded-lg border border-dashed border-white/10 bg-white/[0.02] px-3 py-3 text-center text-[9px] text-white/30">
+                Инвентарь пуст — открой кейс или купи скин в магазине.
+              </div>
+            )}
+          </div>
         </div>
 
         {result && (
@@ -6832,145 +6911,6 @@ function UpgradeSection({ user, catalog, token, fast, onToggleFast, onUpdate, on
           До 7 предметов · при неудаче сгорают, возвращается 5–10% стоимости · шанс и результат считает сервер
         </div>
       </div>
-
-      {inventoryOpen && createPortal(
-        <div
-          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Выбор скинов для апгрейда"
-          onMouseDown={(event_) => {
-            if (event_.target === event_.currentTarget) setInventoryOpen(false)
-          }}
-        >
-          <div className="flex max-h-[90vh] w-full max-w-[840px] flex-col overflow-hidden rounded-t-[24px] border border-white/10 bg-[#0c1410] shadow-panel sm:rounded-[24px]">
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3 sm:px-5">
-              <div>
-                <div className="text-[8px] font-black uppercase tracking-[0.14em] text-acid/60">Шаг 1</div>
-                <div className="mt-0.5 font-display text-[16px] font-black tracking-[-0.03em] text-white">Выберите скины</div>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="hidden text-[9px] font-semibold text-white/40 sm:inline">
-                  {baseIds.length}/{UPGRADE_MAX_ITEMS} · {inventory.length} шт.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setInventoryOpen(false)}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.09] text-white/45 transition hover:text-white"
-                  aria-label="Закрыть"
-                >
-                  <Icon name="x" size={15} />
-                </button>
-              </div>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
-              {inventory.length ? (
-                <>
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
-                    {pagedInventory.map((item) => {
-                      const meta = RARITY[item.rarity] || RARITY.Common
-                      const selected = baseIds.includes(item.instanceId)
-                      const selectedIndex = baseIds.indexOf(item.instanceId)
-                      return (
-                        <button
-                          key={item.instanceId}
-                          type="button"
-                          data-sound="item"
-                          onClick={() => chooseBase(item)}
-                          disabled={upgrading}
-                          className={cx(
-                            'relative overflow-hidden rounded-xl border text-left transition disabled:opacity-60',
-                            selected
-                              ? 'border-acid/60 bg-acid/[0.08] shadow-[0_0_22px_rgba(53,255,135,.12)]'
-                              : 'border-white/[0.07] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.04]',
-                          )}
-                        >
-                          <SkinVisual skin={item} className="h-16 w-full" showRarity={false} />
-                          <div className="p-2">
-                            <div className="line-clamp-2 text-[8px] font-bold leading-tight text-white/80">
-                              {item.baseName || item.name}
-                            </div>
-                            <div className="mt-1 flex items-center justify-between gap-1">
-                              <span className="truncate text-[6.5px] font-black uppercase" style={{ color: meta.color }}>
-                                {meta.ru || meta.label}
-                              </span>
-                              <span className="shrink-0 text-[8px] font-extrabold tabular-nums text-white/45">
-                                {formatPrice(item.price)}
-                              </span>
-                            </div>
-                          </div>
-                          {selected && (
-                            <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-acid text-[9px] font-black text-[#041007]">
-                              {selectedIndex + 1}
-                            </span>
-                          )}
-                        </button>
-                      )
-                    })}
-                  </div>
-                  {inventoryPages > 1 && (
-                    <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setInventoryPage((page) => Math.max(0, page - 1))}
-                        disabled={safeInventoryPage <= 0}
-                        className="flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.08] text-[11px] text-white/55 transition hover:border-acid/30 hover:text-acid disabled:opacity-25"
-                        aria-label="Предыдущая страница"
-                      >
-                        ←
-                      </button>
-                      <span className="text-[8px] font-bold tabular-nums text-white/35">
-                        {safeInventoryPage + 1}/{inventoryPages}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setInventoryPage((page) => Math.min(inventoryPages - 1, page + 1))}
-                        disabled={safeInventoryPage >= inventoryPages - 1}
-                        className="flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.08] text-[11px] text-white/55 transition hover:border-acid/30 hover:text-acid disabled:opacity-25"
-                        aria-label="Следующая страница"
-                      >
-                        →
-                      </button>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div className="rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-8 text-center">
-                  <div className="text-[12px] font-bold text-white/55">Инвентарь пуст</div>
-                  <div className="mt-1 text-[10px] text-white/30">Открой кейс или купи скин в магазине.</div>
-                </div>
-              )}
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] px-4 py-3 sm:px-5">
-              <div className="text-[10px] font-semibold text-white/45">
-                Выбрано: <span className="font-black text-acid">{baseItems.length}</span>
-                {baseItems.length > 0 ? ' · ' + formatPrice(baseTotal) : ''}
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInventoryOpen(false)
-                    setShopOpen(true)
-                  }}
-                  className="flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 text-[8px] font-black uppercase tracking-[0.05em] text-white/55 transition hover:border-acid/30 hover:text-acid"
-                >
-                  <Icon name="bag" size={12} />
-                  Магазин
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInventoryOpen(false)}
-                  className="btn-acid h-9 !px-4 !py-0 !text-[9px]"
-                >
-                  Готово
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>,
-        document.body,
-      )}
 
       {targetPickerOpen && createPortal(
         <div
