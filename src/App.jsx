@@ -8368,8 +8368,8 @@ function LoginScreen({ onLogin, onRegister, notice }) {
         setError('Логин: 3–20 символов, только латиница, цифры и _')
         return
       }
-      if (password.length < 6) {
-        setError('Пароль должен быть не короче 6 символов')
+      if (password.length < 8) {
+        setError('Пароль должен быть не короче 8 символов')
         return
       }
       if (password !== confirmPassword) {
@@ -8530,6 +8530,7 @@ function LoginScreen({ onLogin, onRegister, notice }) {
                       value={username}
                       onChange={(event) => setUsername(event.target.value)}
                       autoComplete="username"
+                      maxLength={20}
                       placeholder="my_login"
                       className="h-11 w-full rounded-xl border border-white/[0.09] bg-black/25 pl-10 pr-3 text-[12px] font-semibold text-white placeholder:text-white/20 transition focus:border-acid/45 focus:bg-black/35 focus:outline-none"
                     />
@@ -8547,6 +8548,8 @@ function LoginScreen({ onLogin, onRegister, notice }) {
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
                       autoComplete={isRegister ? 'new-password' : 'current-password'}
+                      minLength={isRegister ? 8 : undefined}
+                      maxLength={128}
                       placeholder="••••••••"
                       className="h-11 w-full rounded-xl border border-white/[0.09] bg-black/25 pl-10 pr-11 text-[12px] font-semibold text-white placeholder:text-white/20 transition focus:border-acid/45 focus:bg-black/35 focus:outline-none"
                     />
@@ -8573,6 +8576,8 @@ function LoginScreen({ onLogin, onRegister, notice }) {
                         value={confirmPassword}
                         onChange={(event) => setConfirmPassword(event.target.value)}
                         autoComplete="new-password"
+                        minLength={8}
+                        maxLength={128}
                         placeholder="••••••••"
                         className="h-11 w-full rounded-xl border border-white/[0.09] bg-black/25 pl-10 pr-3 text-[12px] font-semibold text-white placeholder:text-white/20 transition focus:border-acid/45 focus:bg-black/35 focus:outline-none"
                       />
@@ -11044,6 +11049,52 @@ function ApplicationsSection({ applications, user, token, onUpdate, onToast }) {
                 </div>
               )}
 
+              {Array.isArray(security.loginLog) && security.loginLog.length > 0 && (
+                <div className="border-t border-white/[0.05]">
+                  <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+                    <div className="flex items-center gap-2 text-[8px] font-black uppercase tracking-[0.14em] text-white/35">
+                      <Icon name="history" size={12} />
+                      Журнал входов
+                    </div>
+                    <span className="text-[7px] font-semibold text-white/25">
+                      показаны последние {Math.min(security.loginLog.length, 20)}
+                    </span>
+                  </div>
+                  <div className="max-h-60 divide-y divide-white/[0.04] overflow-y-auto border-t border-white/[0.04]">
+                    {security.loginLog.slice(0, 20).map((entry) => {
+                      const failed = entry.result !== 'success'
+                      const tone = failed ? '#ff9aac' : entry.newIp ? '#ffcf4d' : '#35ff87'
+                      return (
+                        <div key={entry.id} className="flex flex-wrap items-center gap-2 px-4 py-2">
+                          <span
+                            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border"
+                            style={{
+                              borderColor: `${tone}40`,
+                              backgroundColor: `${tone}14`,
+                              color: tone,
+                            }}
+                          >
+                            <Icon name={failed ? 'x' : entry.newIp ? 'alert' : 'check'} size={10} />
+                          </span>
+                          <span className="text-[9px] font-extrabold text-white/75">
+                            {entry.username || '—'}
+                          </span>
+                          <span className="min-w-0 truncate text-[7.5px] font-semibold text-white/35">
+                            {failed ? 'неудачный вход' : entry.newIp ? 'новый IP' : 'вход'}
+                            {' · '}
+                            {entry.ip || '—'}
+                            {entry.device ? ` · ${entry.device}` : ''}
+                          </span>
+                          <span className="ml-auto shrink-0 text-[7.5px] font-semibold tabular-nums text-white/25">
+                            {formatWhen(entry.at)}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
               {security.limits && (
                 <div className="border-t border-white/[0.05] px-4 py-2 text-[7px] font-semibold leading-relaxed text-white/22">
                   Автобан: {security.limits.accountIpLimit}+ IP за {security.limits.windowMinutes} мин.
@@ -11605,6 +11656,81 @@ function SettingsSection({
             )}
           </div>
         </form>
+        <div className="relative mt-3 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-[8px] leading-relaxed text-white/27">
+          Пароли хранятся только в виде scrypt-хэша с индивидуальной солью. Смена пароля требует текущий
+          пароль и завершает все остальные сессии.
+        </div>
+      </div>
+
+      <div className="relative mt-3 overflow-hidden rounded-[22px] border border-white/[0.08] bg-[linear-gradient(155deg,#0e1714,#090d0b)] p-4 sm:p-5">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-[#ffcf4d]/10 blur-3xl" />
+        <div className="relative flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#ffcf4d]/25 bg-[#ffcf4d]/[0.08] text-[#ffcf4d]">
+              <Icon name="history" size={16} />
+            </span>
+            <div>
+              <div className="text-[10px] font-black uppercase tracking-[0.14em] text-white/70">
+                Журнал входов
+              </div>
+              <div className="text-[8px] font-semibold text-white/30">
+                Последние попытки входа · новые IP подсвечиваются отдельно
+              </div>
+            </div>
+          </div>
+          <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-[7px] font-black uppercase tracking-[0.08em] text-white/35">
+            {(user.loginLog || []).length} записей
+          </span>
+        </div>
+
+        {(user.loginLog || []).length ? (
+          <div className="relative mt-3 overflow-hidden rounded-xl border border-white/[0.06] bg-black/20">
+            <div className="divide-y divide-white/[0.05]">
+              {user.loginLog.map((entry) => {
+                const failed = entry.result !== 'success'
+                const tone = failed ? '#ff9aac' : entry.newIp ? '#ffcf4d' : '#35ff87'
+                const label = failed ? 'неудачная попытка' : entry.newIp ? 'новый IP' : 'это ты'
+                return (
+                  <div key={entry.id} className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+                    <span
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border"
+                      style={{ borderColor: `${tone}40`, backgroundColor: `${tone}14`, color: tone }}
+                    >
+                      <Icon name={failed ? 'x' : entry.newIp ? 'alert' : 'check'} size={11} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[9px] font-extrabold text-white/75">
+                        {failed
+                          ? 'Неудачная попытка входа'
+                          : entry.newIp
+                            ? 'Вход с нового IP'
+                            : 'Успешный вход'}
+                      </div>
+                      <div className="mt-0.5 truncate text-[7.5px] font-semibold text-white/30">
+                        {entry.device || 'Устройство не определено'} · IP {entry.ip || '—'}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[8px] font-bold tabular-nums text-white/40">
+                        {formatWhen(entry.at)}
+                      </div>
+                      <div
+                        className="mt-0.5 text-[6.5px] font-black uppercase tracking-[0.08em]"
+                        style={{ color: tone }}
+                      >
+                        {label}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        ) : (
+          <div className="relative mt-3 rounded-xl border border-dashed border-white/[0.08] bg-white/[0.015] px-3 py-4 text-center text-[9px] font-semibold text-white/25">
+            Записей пока нет — журнал заполнится после следующего входа.
+          </div>
+        )}
       </div>
     </section>
   )

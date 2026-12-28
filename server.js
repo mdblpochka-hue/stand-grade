@@ -68,11 +68,13 @@ const PLAYER_PASSWORD = process.env.PLAYER_PASSWORD || 'player'
 const OWNER_PASSWORD = process.env.OWNER_PASSWORD || 'owner12'
 const OWNER_PASSWORD_RESET = String(process.env.OWNER_PASSWORD_RESET || '').trim()
 const OWNER_START_BALANCE = Number(process.env.OWNER_START_BALANCE || 500000)
-// Скрытый admin удалён. Вернуть его можно флагом ENABLE_ADMIN_ACCOUNT=true.
+// Скрытый admin удалён. Вернуть его можно флагом ENABLE_ADMIN_ACCOUNT=true,
+// но только с явно заданным длинным паролем (без пароля по умолчанию).
 const ENABLE_ADMIN_ACCOUNT = /^(1|true|yes)$/i.test(
   String(process.env.ENABLE_ADMIN_ACCOUNT || ''),
 )
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'rainy'
+const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || '').trim()
+const ADMIN_ACCOUNT_ENABLED = ENABLE_ADMIN_ACCOUNT && ADMIN_PASSWORD.length >= 8
 const ADMIN_START_BALANCE = Number(process.env.ADMIN_START_BALANCE || 100000)
 // Регистрация: стартовый баланс и лимит аккаунтов на одного человека.
 const REGISTER_START_BALANCE = Number(process.env.REGISTER_START_BALANCE || 100)
@@ -101,6 +103,25 @@ const DAILY_LIMIT = 15000
 const MAX_DEPOSIT = 10000000
 const FREE_CASE_COOLDOWN_MS = 24 * 60 * 60 * 1000
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000
+// Пароли: scrypt с индивидуальной солью. Старые хэши (без passwordParams)
+// проверяются на параметрах по умолчанию и прозрачно перехешируются при входе.
+const SCRYPT_LEGACY_PARAMS = { N: 16384, r: 8, p: 1 }
+const SCRYPT_PARAMS = { N: 65536, r: 8, p: 1, maxmem: 128 * 1024 * 1024 }
+const LOGIN_LOG_LIMIT = 20
+const GLOBAL_LOGIN_LOG_LIMIT = 200
+const KNOWN_IP_LIMIT = 20
+// CORS по умолчанию только same-origin. Для отдельного фронтенда:
+// ALLOWED_ORIGINS=https://example.com,https://www.example.com
+const ALLOWED_ORIGINS = new Set(
+  String(process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((value) => value.trim().replace(/\/$/, ''))
+    .filter(Boolean),
+)
+// HTTPS: в production за прокси (Render) принудительно; можно переопределить FORCE_HTTPS=true|false.
+const FORCE_HTTPS = process.env.FORCE_HTTPS
+  ? /^(1|true|yes)$/i.test(String(process.env.FORCE_HTTPS))
+  : process.env.NODE_ENV === 'production'
 const PRESENCE_TTL_MS = 60 * 1000
 const HISTORY_LIMIT = 80
 const MAX_OPEN_COUNT = 10
@@ -165,6 +186,8 @@ const SECURITY_SENSITIVE_PATHS = new Set([
   '/api/promos/activate',
   '/api/applications',
   '/api/account/password',
+  '/api/winter-event/spin',
+  '/api/winter-event/claim',
 ])
 const RESERVED_USERNAMES = new Set(['player', 'admin', 'owner'])
 // Демо-аккаунт player выключен по умолчанию. Включается только явно.
@@ -1366,8 +1389,88 @@ function roundGold(value) {
   return Math.round((Number(value) + Number.EPSILON) * 100) / 100
 }
 
-function hashPassword(password, salt) {
-  return crypto.scryptSync(password, salt, 64).toString('hex')
+function hasValidScryptParams(params) {
+  if (!params || typeof params !== 'object') return false
+  const N = Number(params.N)
+  const r = Number(params.r)
+  const p = Number(params.p)
+  return (
+    Number.isInteger(N) &&
+    N >= 2 ** 12 &&
+    N <= 2 ** 20 &&
+    (N & (N - 1)) === 0 &&
+    Number.isInteger(r) &&
+    r >= 1 &&
+    r <= 32 &&
+    Number.isInteger(p) &&
+    p >= 1 &&
+    p <= 16
+  )
+}
+
+function currentScryptParams() {
+  return { N: SCRYPT_PARAMS.N, r: SCRYPT_PARAMS.r, p: SCRYPT_PARAMS.p }
+}
+
+function scryptOptions(params = SCRYPT_PARAMS) {
+  const N = Number(params?.N) || SCRYPT_LEGACY_PARAMS.N
+  const r = Number(params?.r) || SCRYPT_LEGACY_PARAMS.r
+  const p = Number(params?.p) || SCRYPT_LEGACY_PARAMS.p
+  return { N, r, p, maxmem: Math.max(64 * 1024 * 1024, 256 * N * r) }
+}
+
+function hashPassword(password, salt, params = SCRYPT_PARAMS) {
+  return crypto
+    .scryptSync(String(password), String(salt), 64, scryptOptions(params))
+    .toString('hex')
+}
+
+function userScryptParams(user) {
+  return hasValidScryptParams(user?.passwordParams)
+    ? user.passwordParams
+    : SCRYPT_LEGACY_PARAMS
+}
+
+function verifyPassword(user, password) {
+  if (!user?.salt || !user?.passwordHash) return { ok: false, needsRehash: false }
+  const params = userScryptParams(user)
+  let expected
+  try {
+    expected = Buffer.from(hashPassword(password, user.salt, params), 'hex')
+  } catch {
+    return { ok: false, needsRehash: false }
+  }
+  const actual = Buffer.from(String(user.passwordHash || ''), 'hex')
+  const ok =
+    expected.length > 0 &&
+    expected.length === actual.length &&
+    crypto.timingSafeEqual(expected, actual)
+  const needsRehash =
+    ok &&
+    (Number(params.N) !== SCRYPT_PARAMS.N ||
+      Number(params.r) !== SCRYPT_PARAMS.r ||
+      Number(params.p) !== SCRYPT_PARAMS.p)
+  return { ok, needsRehash }
+}
+
+// Холостая проверка для несуществующих логинов: время ответа не зависит от того,
+// есть ли такой пользователь (защита от перебора/раскрытия списка аккаунтов).
+const DUMMY_PASSWORD_SALT = crypto.randomBytes(16).toString('hex')
+function burnPasswordCheck(password) {
+  try {
+    hashPassword(String(password || ''), DUMMY_PASSWORD_SALT, SCRYPT_PARAMS)
+  } catch {
+    /* ignore */
+  }
+}
+
+function setUserPassword(user, password) {
+  const salt = crypto.randomBytes(16).toString('hex')
+  user.salt = salt
+  user.passwordHash = hashPassword(password, salt, SCRYPT_PARAMS)
+  user.passwordParams = currentScryptParams()
+  user.passwordChangedAt = new Date().toISOString()
+  user.tokenVersion = Math.max(0, Math.trunc(Number(user.tokenVersion) || 0)) + 1
 }
 
 // One-time reset of the owner password from env. The value itself is never stored,
@@ -1388,11 +1491,7 @@ function applyOwnerPasswordReset() {
   const owner = state.users?.owner
   if (!owner) return
 
-  const salt = crypto.randomBytes(16).toString('hex')
-  owner.salt = salt
-  owner.passwordHash = hashPassword(OWNER_PASSWORD_RESET, salt)
-  owner.passwordChangedAt = new Date().toISOString()
-  owner.tokenVersion = Math.max(0, Math.trunc(Number(owner.tokenVersion) || 0)) + 1
+  setUserPassword(owner, OWNER_PASSWORD_RESET)
   state.ownerPasswordResetHash = marker
   console.log('Owner password reset applied from OWNER_PASSWORD_RESET')
 }
@@ -1409,7 +1508,11 @@ function makeSeedUser(username, password, role, balance) {
     role,
     tokenVersion: 0,
     salt,
-    passwordHash: hashPassword(password, salt),
+    passwordHash: hashPassword(password, salt, SCRYPT_PARAMS),
+    passwordParams: currentScryptParams(),
+    passwordChangedAt: new Date().toISOString(),
+    loginLog: [],
+    knownIpHashes: [],
     balance,
     inventory: [],
     pity: {},
@@ -1461,7 +1564,7 @@ function defaultState() {
   if (ENABLE_PLAYER_DEMO) {
     users.player = makeSeedUser('player', PLAYER_PASSWORD, 'player', 100)
   }
-  if (ENABLE_ADMIN_ACCOUNT) {
+  if (ADMIN_ACCOUNT_ENABLED) {
     users.admin = makeSeedUser('admin', ADMIN_PASSWORD, 'admin', ADMIN_START_BALANCE)
   }
   return {
@@ -1472,6 +1575,7 @@ function defaultState() {
     users,
     promos: defaultPromos(),
     applications: [],
+    loginLog: [],
     registrationIps: {},
     registrationDevices: {},
   }
@@ -1491,6 +1595,12 @@ function makeCs2UserFrom(baseUser) {
     tokenVersion: Math.max(0, Math.trunc(Number(baseUser.tokenVersion) || 0)),
     salt: baseUser.salt,
     passwordHash: baseUser.passwordHash,
+    passwordParams: hasValidScryptParams(baseUser.passwordParams)
+      ? { ...baseUser.passwordParams }
+      : undefined,
+    passwordChangedAt: baseUser.passwordChangedAt,
+    loginLog: [],
+    knownIpHashes: Array.isArray(baseUser.knownIpHashes) ? [...baseUser.knownIpHashes] : [],
     balance: Math.max(0, Math.round(roleStart)),
     inventory: [],
     pity: {},
@@ -1527,6 +1637,7 @@ function defaultCs2State() {
     users,
     promos: defaultCs2Promos(),
     applications: [],
+    loginLog: [],
     registrationIps: {},
     registrationDevices: {},
   }
@@ -1547,6 +1658,7 @@ function normalizeCs2State(parsed) {
   parsed.applications = parsed.applications
     .filter((application) => application && typeof application === 'object' && application.id && application.type)
     .slice(0, APPLICATION_HISTORY_LIMIT)
+  parsed.loginLog = sanitizeLoginLog(parsed.loginLog, GLOBAL_LOGIN_LOG_LIMIT)
   if (!parsed.registrationIps || typeof parsed.registrationIps !== 'object') parsed.registrationIps = {}
   if (!parsed.registrationDevices || typeof parsed.registrationDevices !== 'object') {
     parsed.registrationDevices = {}
@@ -1564,6 +1676,7 @@ const CS2_AUTH_FIELDS = [
   'role',
   'salt',
   'passwordHash',
+  'passwordParams',
   'tokenVersion',
   'disabled',
   'disabledReason',
@@ -1571,8 +1684,18 @@ const CS2_AUTH_FIELDS = [
   'banReason',
   'bannedAt',
   'passwordChangedAt',
+  'loginLog',
+  'knownIpHashes',
   'createdAt',
 ]
+
+function cloneAuthField(value) {
+  if (Array.isArray(value)) {
+    return value.map((item) => (item && typeof item === 'object' ? { ...item } : item))
+  }
+  if (value && typeof value === 'object') return { ...value }
+  return value
+}
 
 function syncCs2Accounts() {
   if (!standState?.users) return
@@ -1584,7 +1707,7 @@ function syncCs2Accounts() {
     }
     for (const field of CS2_AUTH_FIELDS) {
       if (baseUser[field] === undefined) delete target[field]
-      else target[field] = baseUser[field]
+      else target[field] = cloneAuthField(baseUser[field])
     }
   }
 }
@@ -1597,7 +1720,7 @@ function syncCs2AuthBack() {
     for (const field of CS2_AUTH_FIELDS) {
       if (field === 'createdAt') continue
       if (target[field] === undefined) delete baseUser[field]
-      else baseUser[field] = target[field]
+      else baseUser[field] = cloneAuthField(target[field])
     }
   }
 }
@@ -1605,6 +1728,21 @@ function syncCs2AuthBack() {
 function migrateUser(user, skinById = SKIN_BY_ID) {
   if (!(skinById instanceof Map)) skinById = SKIN_BY_ID
   user.tokenVersion = Math.max(0, Math.trunc(Number(user.tokenVersion) || 0))
+  if (hasValidScryptParams(user.passwordParams)) {
+    user.passwordParams = {
+      N: Number(user.passwordParams.N),
+      r: Number(user.passwordParams.r),
+      p: Number(user.passwordParams.p),
+    }
+  } else {
+    // Старый хэш без параметров — проверится на legacy-параметрах и обновится при входе.
+    delete user.passwordParams
+  }
+  user.loginLog = sanitizeLoginLog(user.loginLog, LOGIN_LOG_LIMIT)
+  user.knownIpHashes = Array.isArray(user.knownIpHashes)
+    ? [...new Set(user.knownIpHashes.filter((value) => typeof value === 'string' && value.length >= 8))]
+        .slice(0, KNOWN_IP_LIMIT)
+    : []
   if (!('glyphDrop' in user)) user.glyphDrop = null
   if (user.glyphDrop) {
     const session = user.glyphDrop
@@ -1737,17 +1875,19 @@ function normalizeState(parsed) {
     }
   }
   if (!parsed.users.owner) parsed.users.owner = makeSeedUser('owner', OWNER_PASSWORD, 'owner', OWNER_START_BALANCE)
-  if (!parsed.users.admin && ENABLE_ADMIN_ACCOUNT) {
+  if (!parsed.users.admin && ADMIN_ACCOUNT_ENABLED) {
     parsed.users.admin = makeSeedUser('admin', ADMIN_PASSWORD, 'admin', ADMIN_START_BALANCE)
   }
-  // Скрытый admin удалён: при выключенном флаге стираем аккаунт и из старой базы.
-  if (!ENABLE_ADMIN_ACCOUNT) delete parsed.users.admin
+  // Скрытый admin удалён: при выключенном флаге или без надёжного пароля
+  // стираем аккаунт и из старой базы.
+  if (!ADMIN_ACCOUNT_ENABLED) delete parsed.users.admin
   Object.values(parsed.users).forEach((user) => migrateUser(user))
   if (!Array.isArray(parsed.promos)) parsed.promos = defaultPromos()
   if (!Array.isArray(parsed.applications)) parsed.applications = []
   parsed.applications = parsed.applications
     .filter((application) => application && typeof application === 'object' && application.id && application.type)
     .slice(0, APPLICATION_HISTORY_LIMIT)
+  parsed.loginLog = sanitizeLoginLog(parsed.loginLog, GLOBAL_LOGIN_LOG_LIMIT)
   if (!parsed.registrationIps || typeof parsed.registrationIps !== 'object') parsed.registrationIps = {}
   if (!parsed.registrationDevices || typeof parsed.registrationDevices !== 'object') {
     parsed.registrationDevices = {}
@@ -2111,10 +2251,36 @@ function publicSecurity() {
     .slice(0, 20)
     .map(([ip, until]) => ({ ip, until: new Date(until).toISOString() }))
 
+  // Журнал входов: объединяем личные журналы пользователей и глобальный
+  // (в CS2-состоянии глобальный журнал может быть пуст — личные синхронизируются).
+  const mergedLogins = []
+  for (const user of Object.values(state.users || {})) {
+    if (!Array.isArray(user.loginLog)) continue
+    for (const entry of user.loginLog) {
+      mergedLogins.push({ ...entry, username: entry.username || user.username })
+    }
+  }
+  for (const entry of Array.isArray(state.loginLog) ? state.loginLog : []) {
+    mergedLogins.push(entry)
+  }
+  const seenLoginIds = new Set()
+  const loginLog = sanitizeLoginLog(
+    mergedLogins
+      .filter((entry) => {
+        if (!entry || !entry.id || seenLoginIds.has(entry.id)) return false
+        seenLoginIds.add(entry.id)
+        return true
+      })
+      .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+      .slice(0, 40),
+    40,
+  )
+
   return {
     banned,
     blockedCount: activeBlocked.length,
     blockedIps: blockedIpsList,
+    loginLog,
     limits: {
       accountIpLimit: SECURITY_ACCOUNT_IP_LIMIT,
       windowMinutes: Math.round(SECURITY_WINDOW_MS / 60000),
@@ -3013,6 +3179,7 @@ function publicUser(user) {
       }
     })(),
     glyphDrop: publicGlyphDrop(user),
+    loginLog: sanitizeLoginLog(user.loginLog, 12),
     createdAt: user.createdAt,
     serverTime: new Date().toISOString(),
   }
@@ -3330,18 +3497,96 @@ function pushLiveDrop(user, skin, source = 'case') {
 /* ------------------------------------------------------------------ */
 
 const app = express()
+app.disable('x-powered-by')
 // На Render перед приложением один прокси. trust proxy = 1 заставляет Express
 // брать реальный IP из X-Forwarded-For, но не доверять подделанному левому значению.
 const TRUST_PROXY = Number(process.env.TRUST_PROXY || 1)
 app.set('trust proxy', Number.isFinite(TRUST_PROXY) ? TRUST_PROXY : 1)
 app.use(express.json({ limit: '64kb' }))
 
+const IS_PRODUCTION = process.env.NODE_ENV === 'production'
+
+// HTTPS: за HTTPS-прокси (Render) HTTP-запросы редиректятся, API — отклоняется.
+// Health-check не трогаем, чтобы не ломать проверку доступности.
+app.use((req, res, next) => {
+  const isHttps = req.secure || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https'
+  const isHealth = String(req.originalUrl || '').split('?')[0] === '/api/health'
+  if (FORCE_HTTPS && !isHttps && !isHealth) {
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      const host = String(req.headers.host || '').replace(/[^a-zA-Z0-9.:\-[\]]/g, '')
+      if (host) return res.redirect(308, `https://${host}${req.originalUrl || '/'}`)
+    }
+    return res
+      .status(403)
+      .json({ error: { code: 'HTTPS_REQUIRED', message: 'Требуется защищённое соединение HTTPS' } })
+  }
+  next()
+})
+
+// Заголовки безопасности: запрет встраивания во фреймы, MIME-sniffing,
+// строгий CSP без inline-скриптов (в dev — мягче, чтобы работал Vite HMR).
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'DENY')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()')
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
+
+  const csp = IS_PRODUCTION
+    ? [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com data:",
+        "img-src 'self' data: blob: https:",
+        "media-src 'self' data: blob:",
+        "connect-src 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+      ].join('; ')
+    : [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com data:",
+        "img-src 'self' data: blob: https:",
+        "media-src 'self' data: blob:",
+        "connect-src 'self' ws: wss:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+      ].join('; ')
+  res.setHeader('Content-Security-Policy', csp)
+
+  const isHttps = req.secure || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https'
+  if (isHttps) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+  }
+  if (String(req.path || '').startsWith('/api/')) {
+    res.setHeader('Cache-Control', 'no-store')
+  }
+  next()
+})
+
+// CORS: по умолчанию только same-origin. Чужие origin не получают
+// Access-Control-Allow-Origin; отдельные источники задаются через ALLOWED_ORIGINS.
 app.use((req, res, next) => {
   touchPresence(req.ip || req.socket?.remoteAddress || 'unknown')
-  res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-  if (req.method === 'OPTIONS') return res.sendStatus(204)
+  const origin = req.headers.origin ? String(req.headers.origin).replace(/\/$/, '') : ''
+  const allowed = Boolean(origin) && ALLOWED_ORIGINS.has(origin)
+  if (allowed) {
+    res.setHeader('Access-Control-Allow-Origin', origin)
+    res.setHeader('Vary', 'Origin')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+  }
+  if (req.method === 'OPTIONS') {
+    return allowed ? res.sendStatus(204) : res.sendStatus(403)
+  }
   next()
 })
 
@@ -3357,13 +3602,15 @@ function rateLimitKey(req) {
   return req.ip || req.socket?.remoteAddress || 'unknown'
 }
 
-function createRateLimiter({ name, windowMs = 60_000, max }) {
+function createRateLimiter({ name, windowMs = 60_000, max, skipInner = true }) {
   const buckets = new Map()
   let lastSweep = Date.now()
 
   return function rateLimiter(req, res, next) {
     if (req.method === 'OPTIONS') return next()
-    if (req.__cs2Inner) return next()
+    // Внутренний проход /api/cs2/* не должен считать общий лимит дважды,
+    // но action-лимитер обязан срабатывать и для CS2-маршрутов.
+    if (skipInner && req.__cs2Inner) return next()
 
     const now = Date.now()
     if (now - lastSweep >= windowMs) {
@@ -3419,7 +3666,11 @@ const registerRateLimiter = createRateLimiter({
   name: 'register',
   max: RATE_LIMIT_REGISTER_PER_MIN,
 })
-const actionRateLimiter = createRateLimiter({ name: 'action', max: RATE_LIMIT_ACTION_PER_MIN })
+const actionRateLimiter = createRateLimiter({
+  name: 'action',
+  max: RATE_LIMIT_ACTION_PER_MIN,
+  skipInner: false,
+})
 
 // IP, который повторно нарушает лимиты или спамит, временно блокируется целиком.
 app.use((req, res, next) => {
@@ -3470,6 +3721,8 @@ app.use(
     '/api/promos',
     '/api/applications',
     '/api/account/password',
+    '/api/winter-event/spin',
+    '/api/winter-event/claim',
   ],
   actionRateLimiter,
 )
@@ -3478,8 +3731,6 @@ app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     service: 'acedrop-demo',
-    persistence: dbPool ? 'postgres' : 'file',
-    online: onlineCount(),
     time: new Date().toISOString(),
   })
 })
@@ -3528,6 +3779,106 @@ function hashClientIp(ip) {
   return crypto.createHash('sha256').update(`${ip}|${SESSION_SECRET}`).digest('hex').slice(0, 32)
 }
 
+function sanitizeLoginLog(value, limit = LOGIN_LOG_LIMIT) {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter((entry) => entry && typeof entry === 'object')
+    .slice(0, limit)
+    .map((entry) => ({
+      id: String(entry.id || crypto.randomUUID()),
+      at: String(entry.at || ''),
+      username: String(entry.username || '').slice(0, 32),
+      ip: String(entry.ip || '').slice(0, 48),
+      device: String(entry.device || '').slice(0, 64),
+      result: entry.result === 'success' ? 'success' : 'failed',
+      newIp: Boolean(entry.newIp),
+      suspicious: Boolean(entry.suspicious),
+      reason: String(entry.reason || '').slice(0, 48),
+    }))
+}
+
+function deviceLabelFromUserAgent(rawUa) {
+  const ua = String(rawUa || '')
+  const browser = /Telegram/i.test(ua)
+    ? 'Telegram'
+    : /Edg\//i.test(ua)
+      ? 'Edge'
+      : /OPR\//i.test(ua)
+        ? 'Opera'
+        : /YaBrowser/i.test(ua)
+          ? 'Yandex'
+          : /Chrome\//i.test(ua)
+            ? 'Chrome'
+            : /Firefox\//i.test(ua)
+              ? 'Firefox'
+              : /Safari\//i.test(ua)
+                ? 'Safari'
+                : ''
+  const os = /Windows/i.test(ua)
+    ? 'Windows'
+    : /Android/i.test(ua)
+      ? 'Android'
+      : /iPhone|iPad|iPod/i.test(ua)
+        ? 'iOS'
+        : /Mac OS X|Macintosh/i.test(ua)
+          ? 'macOS'
+          : /Linux/i.test(ua)
+            ? 'Linux'
+            : ''
+  return [browser, os].filter(Boolean).join(' · ') || 'Неизвестное устройство'
+}
+
+// Журнал входов: пишем успешные и неудачные попытки с маскированным IP.
+// Успешный вход с нового (ранее не виденного) IP помечается как подозрительный.
+function recordLoginAttempt(req, { username = '', user = null, success = false, reason = '' } = {}) {
+  const rawIp = rateLimitKey(req)
+  const ipHash = hashClientIp(rawIp || `unknown:${username}`)
+  const safeUsername = String(username || user?.username || '').slice(0, 32)
+  const entry = {
+    id: crypto.randomUUID(),
+    at: new Date().toISOString(),
+    username: safeUsername,
+    ip: maskIp(rawIp || 'unknown'),
+    device: deviceLabelFromUserAgent(req?.headers?.['user-agent']),
+    result: success ? 'success' : 'failed',
+    newIp: false,
+    suspicious: !success,
+    reason: success ? '' : String(reason || 'bad_credentials').slice(0, 48),
+  }
+
+  if (user) {
+    if (!Array.isArray(user.knownIpHashes)) user.knownIpHashes = []
+    if (success) {
+      const isNewIp = user.knownIpHashes.length > 0 && !user.knownIpHashes.includes(ipHash)
+      entry.newIp = isNewIp
+      entry.suspicious = isNewIp
+      entry.reason = isNewIp ? 'new_ip' : ''
+      user.knownIpHashes = [
+        ipHash,
+        ...user.knownIpHashes.filter((value) => value !== ipHash),
+      ].slice(0, KNOWN_IP_LIMIT)
+    }
+    if (!Array.isArray(user.loginLog)) user.loginLog = []
+    user.loginLog.unshift({ ...entry })
+    user.loginLog = user.loginLog.slice(0, LOGIN_LOG_LIMIT)
+  }
+
+  if (!Array.isArray(state.loginLog)) state.loginLog = []
+  state.loginLog.unshift({ ...entry, ipHash: ipHash.slice(0, 12) })
+  state.loginLog = state.loginLog.slice(0, GLOBAL_LOGIN_LOG_LIMIT)
+
+  if (success) {
+    console.log(
+      `[auth] login ok user=${safeUsername} ip=${entry.ip}${entry.newIp ? ' new_ip=1' : ''}`,
+    )
+  } else {
+    console.warn(
+      `[auth] login failed user=${safeUsername} ip=${entry.ip} reason=${entry.reason || 'bad_credentials'}`,
+    )
+  }
+  return entry
+}
+
 function registrationCount(map, key) {
   return key ? Math.max(0, Math.trunc(Number(map?.[key]) || 0)) : 0
 }
@@ -3549,8 +3900,8 @@ app.post('/api/register', (req, res) => {
       'Логин: 3–20 символов, только латиница, цифры и _',
     )
   }
-  if (password.length < 6) {
-    return sendError(res, 400, 'WEAK_PASSWORD', 'Пароль должен быть не короче 6 символов')
+  if (password.length < 8) {
+    return sendError(res, 400, 'WEAK_PASSWORD', 'Пароль должен быть не короче 8 символов')
   }
   if (password.length > 128) {
     return sendError(res, 400, 'WEAK_PASSWORD', 'Пароль слишком длинный (максимум 128 символов)')
@@ -3581,9 +3932,11 @@ app.post('/api/register', (req, res) => {
   state.registrationIps[ipKey] = registrationCount(state.registrationIps, ipKey) + 1
   state.registrationDevices[deviceId] = registrationCount(state.registrationDevices, deviceId) + 1
   clearIpViolations(req)
+  recordLoginAttempt(req, { username: user.username, user, success: true })
   saveState()
 
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : ''
+  const isHttps = req.secure || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https'
+  const secure = isHttps || IS_PRODUCTION ? '; Secure' : ''
   res.setHeader(
     'Set-Cookie',
     `${DEVICE_COOKIE}=${deviceId}; Path=/; Max-Age=${DEVICE_COOKIE_MAX_AGE}; HttpOnly; SameSite=Lax${secure}`,
@@ -3592,18 +3945,24 @@ app.post('/api/register', (req, res) => {
 })
 
 app.post('/api/login', (req, res) => {
-  const username = String(req.body?.username || '').trim().toLowerCase()
-  const password = String(req.body?.password || '')
+  const username = String(req.body?.username || '').trim().toLowerCase().slice(0, 32)
+  const password = String(req.body?.password || '').slice(0, 256)
   if (!username || !password) {
     return sendError(res, 400, 'BAD_REQUEST', 'Введите логин и пароль')
   }
 
   const user = state.users[username]
   if (!user) {
+    // Холостая scrypt-проверка выравнивает время ответа для несуществующих логинов.
+    burnPasswordCheck(password)
     recordIpViolation(req, 'auth_fail')
+    recordLoginAttempt(req, { username, user: null, success: false, reason: 'unknown_user' })
+    saveState()
     return sendError(res, 401, 'INVALID_CREDENTIALS', 'Неверный логин или пароль')
   }
   if (user.disabled) {
+    recordLoginAttempt(req, { username, user, success: false, reason: 'disabled' })
+    saveState()
     return sendError(
       res,
       403,
@@ -3612,6 +3971,8 @@ app.post('/api/login', (req, res) => {
     )
   }
   if (user.banned) {
+    recordLoginAttempt(req, { username, user, success: false, reason: 'banned' })
+    saveState()
     return sendError(
       res,
       403,
@@ -3620,14 +3981,25 @@ app.post('/api/login', (req, res) => {
     )
   }
 
-  const expected = Buffer.from(hashPassword(password, user.salt), 'hex')
-  const actual = Buffer.from(user.passwordHash, 'hex')
-  if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+  const verified = verifyPassword(user, password)
+  if (!verified.ok) {
     recordIpViolation(req, 'auth_fail')
+    recordLoginAttempt(req, { username, user, success: false, reason: 'bad_password' })
+    saveState()
     return sendError(res, 401, 'INVALID_CREDENTIALS', 'Неверный логин или пароль')
   }
 
+  // Прозрачное обновление старых хэшей на актуальные параметры scrypt.
+  if (verified.needsRehash) {
+    const salt = crypto.randomBytes(16).toString('hex')
+    user.salt = salt
+    user.passwordHash = hashPassword(password, salt, SCRYPT_PARAMS)
+    user.passwordParams = currentScryptParams()
+  }
+
   clearIpViolations(req)
+  recordLoginAttempt(req, { username: user.username, user, success: true })
+  saveState()
   res.json(sessionPayload(user))
 })
 
@@ -3649,18 +4021,14 @@ app.post('/api/account/password', auth, (req, res) => {
     return sendError(res, 400, 'SAME_PASSWORD', 'Новый пароль должен отличаться от текущего')
   }
 
-  const expected = Buffer.from(hashPassword(currentPassword, user.salt), 'hex')
-  const actual = Buffer.from(user.passwordHash, 'hex')
-  if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+  if (!verifyPassword(user, currentPassword).ok) {
     recordIpViolation(req, 'password_change_fail')
     return sendError(res, 401, 'INVALID_PASSWORD', 'Текущий пароль неверен')
   }
 
-  const salt = crypto.randomBytes(16).toString('hex')
-  user.salt = salt
-  user.passwordHash = hashPassword(newPassword, salt)
-  user.passwordChangedAt = new Date().toISOString()
-  user.tokenVersion = Math.max(0, Math.trunc(Number(user.tokenVersion) || 0)) + 1
+  // Новый scrypt-хэш с актуальными параметрами + отзыв всех старых сессий
+  // (tokenVersion увеличивается, поэтому прежние токены перестают работать).
+  setUserPassword(user, newPassword)
   clearIpViolations(req)
   saveState()
 
@@ -5407,9 +5775,15 @@ app.use('/api/cs2', (req, res, next) => {
 /*  Static build (production)                                         */
 /* ------------------------------------------------------------------ */
 
+// Отдельной публичной админ-панели нет: раздел «Заявки» живёт внутри SPA и
+// защищён проверкой роли owner на сервере. Прямой заход на /admin закрыт.
+app.get(['/admin', '/admin/*'], (_req, res) => {
+  res.status(403).type('text/plain; charset=utf-8').send('403 Forbidden')
+})
+
 const distPath = path.join(__dirname, 'dist')
 if (fs.existsSync(distPath)) {
-  app.use(express.static(distPath))
+  app.use(express.static(distPath, { dotfiles: 'ignore' }))
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/')) return next()
     res.sendFile(path.join(distPath, 'index.html'))
@@ -5421,7 +5795,18 @@ app.use('/api', (_req, res) => {
 })
 
 app.use((err, _req, res, _next) => {
+  if (err?.type === 'entity.too.large') {
+    return res
+      .status(413)
+      .json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Слишком большой запрос' } })
+  }
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res
+      .status(400)
+      .json({ error: { code: 'INVALID_JSON', message: 'Некорректный JSON в запросе' } })
+  }
   console.error(err)
+  if (res.headersSent) return
   res.status(500).json({ error: { code: 'SERVER_ERROR', message: 'Внутренняя ошибка сервера' } })
 })
 
@@ -5434,12 +5819,25 @@ applyOwnerPasswordReset()
 ensureDay()
 saveState()
 
+if (ENABLE_ADMIN_ACCOUNT && !ADMIN_ACCOUNT_ENABLED) {
+  console.warn(
+    'ENABLE_ADMIN_ACCOUNT=true проигнорирован: задайте ADMIN_PASSWORD длиной не менее 8 символов',
+  )
+}
+if (IS_PRODUCTION && !process.env.OWNER_PASSWORD) {
+  console.warn(
+    'WARNING: OWNER_PASSWORD не задан — используется локальный пароль по умолчанию. Задайте надёжный OWNER_PASSWORD.',
+  )
+}
+
 app.listen(PORT, () => {
   console.log(`ACEDROP API: http://localhost:${PORT}`)
-  if (process.env.NODE_ENV !== 'production') {
-    const demoNote = ENABLE_PLAYER_DEMO ? ` · player/${PLAYER_PASSWORD}` : ''
-    const adminNote = ENABLE_ADMIN_ACCOUNT ? ` · admin/${ADMIN_PASSWORD}` : ''
-    console.log(`Local accounts:${demoNote}${adminNote}`)
+  if (!IS_PRODUCTION) {
+    const localAccounts = [
+      ENABLE_PLAYER_DEMO ? 'player' : '',
+      ADMIN_ACCOUNT_ENABLED ? 'admin' : '',
+    ].filter(Boolean)
+    if (localAccounts.length) console.log(`Local demo accounts: ${localAccounts.join(', ')}`)
   } else if (!process.env.SESSION_SECRET) {
     console.warn(
       'WARNING: задайте SESSION_SECRET в переменных окружения перед публичным деплоем',

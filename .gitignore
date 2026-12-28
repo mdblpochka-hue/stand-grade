@@ -12,6 +12,8 @@ build/
 .env.*
 !.env.example
 data/session.secret
+*.secret
+*.session
 
 # Локальное состояние игры (создаётся/пишется в рантайме)
 data/*
