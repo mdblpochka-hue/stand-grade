@@ -85,9 +85,9 @@ const RARITY = {
   Uncommon: { label: 'Uncommon', ru: 'Необычный', color: '#5cff9d', glow: 'rgba(92,255,157,.14)' },
   Rare: { label: 'Rare', ru: 'Редкий', color: '#4da3ff', glow: 'rgba(77,163,255,.15)' },
   Epic: { label: 'Epic', ru: 'Эпический', color: '#b777ff', glow: 'rgba(183,119,255,.16)' },
-  Legendary: { label: 'Legendary', ru: 'Легендарный', color: '#ffc857', glow: 'rgba(255,200,87,.16)' },
+  Legendary: { label: 'Legendary', ru: 'Легендарный', color: '#ff6bd6', glow: 'rgba(255,107,214,.18)' },
   Arcane: { label: 'Arcane', ru: 'Аркан', color: '#ff5d8f', glow: 'rgba(255,93,143,.16)' },
-  Nameless: { label: 'Nameless', ru: 'Безымянный', color: '#f6fffb', glow: 'rgba(246,255,251,.2)' },
+  Nameless: { label: 'Nameless', ru: 'Безымянный', color: '#ffe45c', glow: 'rgba(255,228,92,.2)' },
   'Consumer Grade': { label: 'Ширпотреб', ru: 'Ширпотреб', color: '#b0c3d9', glow: 'rgba(176,195,217,.14)' },
   'Industrial Grade': { label: 'Промышленное', ru: 'Промышленное', color: '#5e98d9', glow: 'rgba(94,152,217,.15)' },
   'Mil-Spec Grade': { label: 'Армейское', ru: 'Армейское', color: '#4b69ff', glow: 'rgba(75,105,255,.17)' },
@@ -584,9 +584,9 @@ const FALLBACK_PALETTES = {
   Uncommon: ['#dbffe8', '#58e98a', '#0d3a21'],
   Rare: ['#dbeaff', '#4d9eff', '#0c2850'],
   Epic: ['#eeddff', '#ad6bff', '#2b1047'],
-  Legendary: ['#fff0c9', '#ffc24d', '#452b00'],
+  Legendary: ['#ffe3f6', '#ff6bd6', '#4a1238'],
   Arcane: ['#ffdce6', '#ff5c87', '#430d1c'],
-  Nameless: ['#ffffff', '#b6ffcf', '#27613d'],
+  Nameless: ['#fff9d6', '#ffe45c', '#4d3b00'],
 }
 
 const WEAPON_KIND = {
@@ -4168,8 +4168,616 @@ function makeBattleReel(caseData, winner, side, round) {
   return reel
 }
 
-function BattleSection({ cases, user, token, fast, onUpdate, onToast }) {
+const UPGRADE_BATTLE_ATTEMPTS = 3
+const UPGRADE_BATTLE_CHANCE = 80
+
+function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast }) {
+  const availableSkins = useMemo(
+    () => (Array.isArray(catalog) ? catalog : []).filter((skin) => Number(skin.price) > 0),
+    [catalog],
+  )
+  const [skinId, setSkinId] = useState(null)
+  const [players, setPlayers] = useState(2)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [skinQuery, setSkinQuery] = useState('')
+  const [skinSort, setSkinSort] = useState('asc')
+  const [skinLimit, setSkinLimit] = useState(36)
+  const [result, setResult] = useState(null)
+  const [running, setRunning] = useState(false)
+  const [error, setError] = useState('')
+  const [revealedStep, setRevealedStep] = useState(0)
+  const [finished, setFinished] = useState(false)
+
+  useEscape(() => setPickerOpen(false), pickerOpen)
+
+  useEffect(() => {
+    if (!availableSkins.length) return
+    if (skinId && availableSkins.some((skin) => skin.id === skinId)) return
+    const affordable = availableSkins.filter((skin) => skin.price <= (Number(user?.balance) || 0) + 1e-9)
+    const pool = affordable.length ? affordable : availableSkins
+    const target = 250
+    const chosen = [...pool].sort(
+      (a, b) => Math.abs(a.price - target) - Math.abs(b.price - target) || a.price - b.price,
+    )[0]
+    if (chosen) setSkinId(chosen.id)
+  }, [availableSkins, skinId, user?.balance])
+
+  const baseSkin = useMemo(
+    () => availableSkins.find((skin) => skin.id === skinId) || null,
+    [availableSkins, skinId],
+  )
+  const entry = Number(baseSkin?.price) || 0
+  const canAfford = (Number(user?.balance) || 0) + 1e-9 >= entry
+  const battleLocked = running || Boolean(result && !finished)
+
+  const skinOptions = useMemo(() => {
+    const query = skinQuery.trim().toLowerCase()
+    return availableSkins
+      .filter(
+        (skin) =>
+          !query ||
+          skin.name.toLowerCase().includes(query) ||
+          String(skin.weapon || '').toLowerCase().includes(query),
+      )
+      .sort((a, b) => (skinSort === 'asc' ? a.price - b.price : b.price - a.price))
+  }, [availableSkins, skinQuery, skinSort])
+  const visibleSkinOptions = skinOptions.slice(0, skinLimit)
+
+  useEffect(() => {
+    if (!result || finished) return undefined
+    if (revealedStep >= UPGRADE_BATTLE_ATTEMPTS) {
+      const timer = setTimeout(() => {
+        setFinished(true)
+        playCaseResult(result.won ? 'Arcane' : 'Common')
+        if (result.message) onToast(result.message, result.won ? 'success' : 'error')
+      }, fast ? 160 : 420)
+      return () => clearTimeout(timer)
+    }
+    const timer = setTimeout(
+      () => setRevealedStep((step) => step + 1),
+      revealedStep === 0 ? (fast ? 180 : 420) : fast ? 230 : 650,
+    )
+    return () => clearTimeout(timer)
+  }, [result, finished, revealedStep, fast, onToast])
+
+  function resetResult() {
+    setResult(null)
+    setFinished(false)
+    setRevealedStep(0)
+    setError('')
+  }
+
+  function chooseStarter(skin) {
+    if (battleLocked) return
+    setSkinId(skin.id)
+    setPickerOpen(false)
+    resetResult()
+  }
+
+  async function startBattle() {
+    if (!baseSkin || running || battleLocked) return
+    if (!canAfford) {
+      onToast('Недостаточно средств для покупки стартового скина', 'error')
+      return
+    }
+    unlockAudio()
+    setRunning(true)
+    setError('')
+    setResult(null)
+    setFinished(false)
+    setRevealedStep(0)
+    try {
+      const data = await apiRequest('/api/upgrade-battle', {
+        method: 'POST',
+        token,
+        body: { skinId: baseSkin.id, players },
+      })
+      onUpdate(data)
+      setResult(data)
+      setRevealedStep(0)
+      setFinished(false)
+    } catch (requestError) {
+      setError(requestError.message)
+      onToast(requestError.message, 'error')
+      if (requestError.data?.user) onUpdate(requestError.data)
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  const participants = result?.participants || []
+  const shownParticipants = participants.map((participant) => {
+    const shownSteps = participant.steps.slice(0, revealedStep)
+    const currentSkin =
+      shownSteps.length > 0 ? shownSteps[shownSteps.length - 1].skin : result?.baseSkin || baseSkin
+    const shownSuccesses = shownSteps.filter((step) => step.success).length
+    return { ...participant, shownSteps, currentSkin, shownSuccesses }
+  })
+
+  return (
+    <>
+      <SectionHeading
+        eyebrow="Апгрейд-батл"
+        title="Апгрейд-батл"
+        description="2, 3 или 4 игрока покупают одинаковый скин и делают 3 апгрейда с шансом 80%. Побеждает тот, у кого больше успешных, и забирает финальный скин каждого. При равенстве — случайный выбор."
+        action={
+          <span className="chip !border-acid/20 !text-acid/75">
+            <Icon name="refresh" size={11} />
+            шанс {UPGRADE_BATTLE_CHANCE}%
+          </span>
+        }
+      />
+
+      <div className="overflow-hidden rounded-[22px] border border-white/[0.075] bg-panel">
+        <div className="grid gap-0 lg:grid-cols-[1fr_1.35fr]">
+          <div className="border-b border-white/[0.06] p-4 lg:border-b-0 lg:border-r">
+            <div className="text-[8px] font-black uppercase tracking-[0.16em] text-white/30">
+              Настройка апгрейд-батла
+            </div>
+
+            <div className="mt-3">
+              <div className="mb-1.5 text-[7.5px] font-black uppercase tracking-[0.12em] text-white/24">
+                Стартовый скин · одинаковый для всех
+              </div>
+              {baseSkin ? (
+                <button
+                  type="button"
+                  disabled={battleLocked}
+                  onClick={() => setPickerOpen(true)}
+                  className="flex w-full items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.025] p-2.5 text-left transition hover:border-acid/35 disabled:opacity-60"
+                >
+                  <div className="h-16 w-24 shrink-0 overflow-hidden rounded-lg border border-white/[0.07]">
+                    <SkinVisual skin={baseSkin} className="h-full w-full" showRarity={false} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[11px] font-extrabold text-white/85">{baseSkin.name}</div>
+                    <div className="mt-1 flex items-center gap-2">
+                      <span className="text-[10px] font-black tabular-nums text-acid">
+                        {formatPrice(baseSkin.price)}
+                      </span>
+                      {(RARITY[baseSkin.rarity] || RARITY.Common) && (
+                        <span
+                          className="truncate text-[7px] font-black uppercase tracking-[0.08em]"
+                          style={{ color: (RARITY[baseSkin.rarity] || RARITY.Common).color }}
+                        >
+                          {(RARITY[baseSkin.rarity] || RARITY.Common).ru || (RARITY[baseSkin.rarity] || RARITY.Common).label}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1 text-[7px] font-bold uppercase tracking-[0.08em] text-white/28">
+                      Нажмите, чтобы сменить скин
+                    </div>
+                  </div>
+                  <Icon name="archive" size={14} className="shrink-0 text-white/30" />
+                </button>
+              ) : (
+                <div className="rounded-xl border border-dashed border-white/10 px-3 py-4 text-center text-[9px] text-white/30">
+                  Загрузка каталога...
+                </div>
+              )}
+            </div>
+
+            <div className="mt-3">
+              <div className="mb-1.5 text-[7.5px] font-black uppercase tracking-[0.12em] text-white/24">
+                Игроков в батле
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[2, 3, 4].map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={battleLocked}
+                    onClick={() => {
+                      setPlayers(value)
+                      resetResult()
+                    }}
+                    className={cx(
+                      'h-9 rounded-lg border text-[10px] font-extrabold tabular-nums transition disabled:opacity-50',
+                      players === value
+                        ? 'border-acid/40 bg-acid/[0.1] text-acid'
+                        : 'border-white/[0.07] bg-white/[0.02] text-white/45 hover:text-white',
+                    )}
+                  >
+                    {value} игрока
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-3 rounded-xl border border-white/[0.06] bg-black/20 p-3 text-[9px] leading-relaxed text-white/40">
+              Каждый участник покупает этот скин за{' '}
+              <span className="font-black text-white/70">{formatPrice(entry)}</span>. Затем все делают по{' '}
+              <span className="font-black text-white/70">{UPGRADE_BATTLE_ATTEMPTS} апгрейда</span> с шансом{' '}
+              <span className="font-black text-acid">{UPGRADE_BATTLE_CHANCE}%</span>. Победитель забирает
+              последний выбитый скин каждого участника. При равенстве успешных апгрейдов победитель
+              определяется случайно.
+            </div>
+
+            <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2.5">
+              <span className="text-[8px] font-black uppercase tracking-[0.12em] text-white/32">Вход</span>
+              <span className="text-[12px] font-black tabular-nums text-white">{formatPrice(entry)}</span>
+            </div>
+
+            {error && (
+              <div className="mt-2 rounded-lg border border-[#ff7189]/20 bg-[#ff7189]/[0.06] px-3 py-2 text-[9px] text-[#ff9aac]">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={startBattle}
+              disabled={!baseSkin || running || battleLocked || !canAfford}
+              className="btn-acid mt-3 w-full !py-3 !text-[10px] uppercase tracking-[0.08em] disabled:shadow-none"
+            >
+              {running ? (
+                <>
+                  <span className="spin-ring h-4 w-4 rounded-full border-2 border-[#041007]/30 border-t-[#041007]" />
+                  Подбираем игроков...
+                </>
+              ) : battleLocked ? (
+                'Бой идёт...'
+              ) : !canAfford ? (
+                'Недостаточно средств'
+              ) : (
+                <>
+                  <Icon name="flame" size={14} />
+                  В бой · {players} игрока
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[8px] font-black uppercase tracking-[0.16em] text-white/30">
+                Арена · {result ? `${result.players} игрока` : `${players} игрока`}
+              </div>
+              {result && !finished && (
+                <span className="flex items-center gap-2 text-[8px] font-bold text-acid/75">
+                  <span className="spin-ring h-3 w-3 rounded-full border-2 border-acid/20 border-t-acid" />
+                  Апгрейд {Math.min(revealedStep + 1, UPGRADE_BATTLE_ATTEMPTS)} из {UPGRADE_BATTLE_ATTEMPTS}
+                </span>
+              )}
+              {result && finished && (
+                <span
+                  className={cx(
+                    'rounded-md border px-2 py-1 text-[8px] font-black uppercase tracking-[0.08em]',
+                    result.won
+                      ? 'border-acid/30 bg-acid/[0.1] text-acid'
+                      : 'border-[#ff7189]/25 bg-[#ff7189]/[0.08] text-[#ff9aac]',
+                  )}
+                >
+                  {result.won ? 'победа' : 'поражение'}
+                </span>
+              )}
+            </div>
+
+            {!result ? (
+              <div className="mt-3 flex min-h-[300px] flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.08] bg-white/[0.015] px-5 text-center">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.03] text-acid/55">
+                  <Icon name="refresh" size={20} />
+                </div>
+                <div className="mt-3 font-display text-[14px] font-black text-white/75">
+                  Апгрейд-батл ещё не начался
+                </div>
+                <div className="mt-1.5 max-w-[310px] text-[9px] leading-relaxed text-white/32">
+                  Выберите стартовый скин и количество игроков, затем нажмите «В бой». Каждый сделает по 3
+                  апгрейда с шансом 80%, а победитель заберёт финальный скин каждого участника.
+                </div>
+              </div>
+            ) : (
+              <>
+                <div
+                  className={cx(
+                    'mt-3 grid gap-2',
+                    result.players === 2
+                      ? 'sm:grid-cols-2'
+                      : result.players === 3
+                        ? 'sm:grid-cols-3'
+                        : 'sm:grid-cols-2',
+                  )}
+                >
+                  {shownParticipants.map((participant) => {
+                    const isWinner = finished && participant.id === result.winnerId
+                    const meta = RARITY[participant.currentSkin?.rarity] || RARITY.Common
+                    return (
+                      <div
+                        key={participant.id}
+                        className={cx(
+                          'relative overflow-hidden rounded-xl border bg-[#0b120d] transition duration-300',
+                          isWinner
+                            ? 'border-[#ffd166]/55 shadow-[0_0_28px_rgba(255,209,102,.14)]'
+                            : participant.isPlayer
+                              ? 'border-acid/25'
+                              : 'border-white/[0.07]',
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-2.5 py-2">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span className="truncate text-[9.5px] font-extrabold text-white/80">
+                              {participant.name}
+                            </span>
+                            {participant.isPlayer && (
+                              <span className="shrink-0 rounded border border-acid/25 bg-acid/[0.08] px-1 py-0.5 text-[6px] font-black uppercase tracking-[0.08em] text-acid">
+                                вы
+                              </span>
+                            )}
+                          </div>
+                          <span className="shrink-0 text-[9px] font-black tabular-nums text-acid">
+                            {participant.shownSuccesses}/{UPGRADE_BATTLE_ATTEMPTS}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1 px-2.5 py-2">
+                          {participant.steps.map((step, index) => {
+                            const revealed = index < revealedStep
+                            const success = step.success
+                            return (
+                              <span
+                                key={step.attempt}
+                                className={cx(
+                                  'flex h-6 flex-1 items-center justify-center rounded-md border text-[8px] font-black transition',
+                                  !revealed
+                                    ? 'border-white/[0.06] bg-white/[0.02] text-white/20'
+                                    : success
+                                      ? 'border-acid/30 bg-acid/[0.1] text-acid'
+                                      : 'border-[#ff7189]/25 bg-[#ff7189]/[0.08] text-[#ff9aac]',
+                                )}
+                                title={revealed ? (success ? 'Апгрейд успешен' : 'Апгрейд не удался') : 'Ожидание'}
+                              >
+                                {!revealed ? '·' : success ? '✓' : '✕'}
+                              </span>
+                            )
+                          })}
+                        </div>
+
+                        <div className="relative mx-2.5 mb-2.5 overflow-hidden rounded-lg border border-white/[0.06]">
+                          <SkinVisual
+                            skin={participant.currentSkin}
+                            className="h-[76px] w-full"
+                            showRarity={false}
+                          />
+                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#040804] via-[#040804]/85 to-transparent px-2 pb-1.5 pt-6">
+                            <div className="truncate text-[8.5px] font-extrabold text-white/85">
+                              {participant.currentSkin?.name || '—'}
+                            </div>
+                            <div className="mt-0.5 flex items-center justify-between gap-1">
+                              <span className="text-[8px] font-bold tabular-nums text-white/45">
+                                {formatPrice(participant.currentSkin?.price || 0)}
+                              </span>
+                              <span
+                                className="truncate text-[6px] font-black uppercase tracking-[0.06em]"
+                                style={{ color: meta.color }}
+                              >
+                                {meta.ru || meta.label}
+                              </span>
+                            </div>
+                          </div>
+                          {isWinner && (
+                            <span className="absolute left-1.5 top-1.5 flex items-center gap-1 rounded-md border border-[#ffd166]/45 bg-[#1a1300]/85 px-1.5 py-0.5 text-[7px] font-black uppercase tracking-[0.06em] text-[#ffd166]">
+                              <Icon name="crown" size={9} />
+                              победитель
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+
+                {finished && (
+                  <div
+                    className={cx(
+                      'pop-in mt-3 rounded-xl border p-3',
+                      result.won
+                        ? 'border-acid/30 bg-acid/[0.06]'
+                        : 'border-[#ff6d85]/20 bg-[#ff5d7a]/[0.055]',
+                    )}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div
+                          className={cx(
+                            'font-display text-[15px] font-black tracking-[-0.02em]',
+                            result.won ? 'text-acid' : 'text-[#ff9aac]',
+                          )}
+                        >
+                          {result.won
+                            ? 'Победа — скины всех участников твои'
+                            : `Поражение — забирает ${result.winnerName}`}
+                        </div>
+                        <div className="mt-0.5 text-[8px] font-semibold text-white/35">
+                          {result.won
+                            ? `Ты сделал ${result.participants?.[0]?.successes ?? 0} успешных апгрейдов и забрал ${result.wonItems?.length || result.players} скина.`
+                            : 'В следующий раз повезёт — попробуй другой стартовый скин.'}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[7px] font-black uppercase tracking-[0.12em] text-white/24">
+                          Выплата
+                        </div>
+                        <div
+                          className={cx(
+                            'text-[13px] font-extrabold tabular-nums',
+                            result.won ? 'text-acid' : 'text-white/45',
+                          )}
+                        >
+                          {formatPrice(result.payout)}
+                        </div>
+                        <div className="text-[7.5px] font-bold tabular-nums text-white/28">
+                          вход {formatPrice(result.entry)} · {result.net >= 0 ? '+' : ''}
+                          {formatPrice(result.net)}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={resetResult}
+                      className="mt-2 w-full rounded-lg border border-white/[0.09] py-2 text-[9px] font-extrabold uppercase tracking-[0.08em] text-white/55 transition hover:border-acid/30 hover:text-acid"
+                    >
+                      Ещё апгрейд-батл
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {pickerOpen && createPortal(
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Выбор стартового скина"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setPickerOpen(false)
+          }}
+        >
+          <div className="flex max-h-[90vh] w-full max-w-[860px] flex-col overflow-hidden rounded-t-[24px] border border-white/10 bg-[#0c1410] shadow-panel sm:rounded-[24px]">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3 sm:px-5">
+              <div>
+                <div className="text-[8px] font-black uppercase tracking-[0.14em] text-acid/60">
+                  Стартовый скин
+                </div>
+                <div className="mt-0.5 font-display text-[16px] font-black tracking-[-0.03em] text-white">
+                  Одинаковый для всех игроков
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPickerOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.09] text-white/45 transition hover:text-white"
+                aria-label="Закрыть"
+              >
+                <Icon name="x" size={15} />
+              </button>
+            </div>
+            <div className="shrink-0 border-b border-white/[0.06] px-4 py-3 sm:px-5">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="relative min-w-0 flex-1">
+                  <Icon name="search" size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/24" />
+                  <input
+                    value={skinQuery}
+                    onChange={(event) => {
+                      setSkinQuery(event.target.value)
+                      setSkinLimit(36)
+                    }}
+                    placeholder="Найти скин или оружие..."
+                    className="h-9 w-full rounded-lg border border-white/[0.08] bg-black/25 pl-8 pr-3 text-[10px] font-semibold text-white placeholder:text-white/20 focus:border-acid/40 focus:outline-none"
+                  />
+                </div>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSkinSort('asc')
+                      setSkinLimit(36)
+                    }}
+                    className={cx(
+                      'h-9 rounded-lg border px-3 text-[9px] font-extrabold transition',
+                      skinSort === 'asc'
+                        ? 'border-acid/40 bg-acid/[0.1] text-acid'
+                        : 'border-white/[0.08] bg-white/[0.03] text-white/45 hover:text-white',
+                    )}
+                  >
+                    ↑ Дешёвые
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSkinSort('desc')
+                      setSkinLimit(36)
+                    }}
+                    className={cx(
+                      'h-9 rounded-lg border px-3 text-[9px] font-extrabold transition',
+                      skinSort === 'desc'
+                        ? 'border-acid/40 bg-acid/[0.1] text-acid'
+                        : 'border-white/[0.08] bg-white/[0.03] text-white/45 hover:text-white',
+                    )}
+                  >
+                    ↓ Дорогие
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+              {visibleSkinOptions.length ? (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                  {visibleSkinOptions.map((skin) => {
+                    const meta = RARITY[skin.rarity] || RARITY.Common
+                    const selected = skin.id === skinId
+                    const affordable = (Number(user?.balance) || 0) + 1e-9 >= skin.price
+                    return (
+                      <button
+                        key={skin.id}
+                        type="button"
+                        data-sound="item"
+                        onClick={() => chooseStarter(skin)}
+                        className={cx(
+                          'relative overflow-hidden rounded-xl border text-left transition',
+                          selected
+                            ? 'border-acid/60 bg-acid/[0.08] shadow-[0_0_22px_rgba(53,255,135,.12)]'
+                            : affordable
+                              ? 'border-white/[0.07] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.04]'
+                              : 'border-[#ff6d85]/15 bg-[#ff5d7a]/[0.025] opacity-60',
+                        )}
+                      >
+                        <SkinVisual skin={skin} className="h-16 w-full" showRarity={false} />
+                        <div className="p-2">
+                          <div className="truncate text-[9px] font-extrabold text-white/85">{skin.name}</div>
+                          <div className="mt-1 flex items-center justify-between gap-1">
+                            <span className="truncate text-[6.5px] font-black uppercase" style={{ color: meta.color }}>
+                              {meta.ru || meta.label}
+                            </span>
+                            <span className="shrink-0 text-[8px] font-extrabold tabular-nums text-white/55">
+                              {formatPrice(skin.price)}
+                            </span>
+                          </div>
+                        </div>
+                        {selected && (
+                          <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-acid text-[#041007]">
+                            <Icon name="check" size={11} strokeWidth={3} />
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-8 text-center text-[10px] text-white/35">
+                  Ничего не найдено. Измените запрос.
+                </div>
+              )}
+              {skinOptions.length > skinLimit && (
+                <button
+                  type="button"
+                  onClick={() => setSkinLimit((value) => value + 36)}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-acid/25 bg-acid/[0.07] px-4 py-2.5 text-[8px] font-black uppercase tracking-[0.08em] text-acid transition hover:bg-acid/[0.14]"
+                >
+                  <Icon name="plus" size={12} />
+                  Показать ещё 36 скинов
+                </button>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/[0.07] px-4 py-3 text-[9px] text-white/35 sm:px-5">
+              <span>Баланс: {formatPrice(user?.balance || 0)}</span>
+              <span>{skinOptions.length} скинов</span>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
+  )
+}
+
+
+function BattleSection({ cases, catalog = [], user, token, fast, onUpdate, onToast }) {
   const paidCases = useMemo(() => cases.filter((item) => item.price > 0), [cases])
+  const [battleKind, setBattleKind] = useState('cases')
   const [caseId, setCaseId] = useState(null)
   const [rounds, setRounds] = useState(3)
   const [mode, setMode] = useState('normal')
@@ -4350,6 +4958,39 @@ function BattleSection({ cases, user, token, fast, onUpdate, onToast }) {
 
   return (
     <section id="battle" className="pt-5 sm:pt-7">
+      <div className="mb-4 inline-flex rounded-xl border border-white/[0.07] bg-white/[0.02] p-1">
+        {[
+          { id: 'cases', label: 'Кейс-батл', icon: 'box' },
+          { id: 'upgrade', label: 'Апгрейд-батл', icon: 'refresh' },
+        ].map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            onClick={() => setBattleKind(option.id)}
+            className={cx(
+              'flex h-8 items-center gap-1.5 rounded-lg px-3 text-[9px] font-black uppercase tracking-[0.06em] transition',
+              battleKind === option.id
+                ? 'bg-acid/[0.1] text-acid'
+                : 'text-white/40 hover:bg-white/[0.04] hover:text-white/75',
+            )}
+          >
+            <Icon name={option.icon} size={12} />
+            {option.label}
+          </button>
+        ))}
+      </div>
+
+      {battleKind === 'upgrade' ? (
+        <UpgradeBattlePanel
+          catalog={catalog}
+          user={user}
+          token={token}
+          fast={fast}
+          onUpdate={onUpdate}
+          onToast={onToast}
+        />
+      ) : (
+        <>
       <SectionHeading
         eyebrow="Битва"
         title="Битва кейсов"
@@ -4785,6 +5426,8 @@ function BattleSection({ cases, user, token, fast, onUpdate, onToast }) {
           </div>
         </div>
       </div>
+        </>
+      )}
     </section>
   )
 }
@@ -11416,13 +12059,29 @@ function HistoryModal({ token, onClose, onToast }) {
                           {entry.caseName}
                         </div>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[7px] font-semibold text-white/30">
-                          <span>
-                            {entry.rounds} {plural(entry.rounds, ['раунд', 'раунда', 'раундов'])}
-                          </span>
-                          <span className="text-white/15">·</span>
-                          <span>{entry.mode === 'underdog' ? 'Андердог' : 'Обычный'}</span>
-                          <span className="text-white/15">·</span>
-                          <span className="truncate">vs {entry.opponent?.name || '—'}</span>
+                          {entry.mode === 'upgrade' ? (
+                            <>
+                              <span>{entry.players || 2} игрока</span>
+                              <span className="text-white/15">·</span>
+                              <span>Апгрейд-батл</span>
+                              {entry.winnerName && (
+                                <>
+                                  <span className="text-white/15">·</span>
+                                  <span className="truncate">победитель {entry.winnerName}</span>
+                                </>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <span>
+                                {entry.rounds} {plural(entry.rounds, ['раунд', 'раунда', 'раундов'])}
+                              </span>
+                              <span className="text-white/15">·</span>
+                              <span>{entry.mode === 'underdog' ? 'Андердог' : 'Обычный'}</span>
+                              <span className="text-white/15">·</span>
+                              <span className="truncate">vs {entry.opponent?.name || '—'}</span>
+                            </>
+                          )}
                         </div>
                       </div>
                       <div className="shrink-0 text-right">
@@ -11435,7 +12094,9 @@ function HistoryModal({ token, onClose, onToast }) {
                           {entry.won ? 'победа' : 'поражение'}
                         </span>
                         <div className="mt-1 text-[7px] font-bold tabular-nums text-white/25">
-                          {formatPrice(entry.playerTotal)} vs {formatPrice(entry.opponentTotal)}
+                          {entry.mode === 'upgrade'
+                            ? `${entry.playerSuccesses ?? 0}/${entry.rounds || 3} апгрейдов · ${formatPrice(entry.playerTotal)}`
+                            : `${formatPrice(entry.playerTotal)} vs ${formatPrice(entry.opponentTotal)}`}
                         </div>
                       </div>
                     </div>
@@ -12024,6 +12685,7 @@ export default function App() {
           {activeSection === 'battle' && (
             <BattleSection
               cases={cases}
+              catalog={catalog}
               user={user}
               token={token}
               fast={fast}

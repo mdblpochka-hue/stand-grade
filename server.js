@@ -110,6 +110,10 @@ const CRAFT_MIN_ITEMS = 3
 const CRAFT_MAX_ITEMS = 10
 const CRAFT_PROFIT_CHANCE = 1 / 3
 const BATTLE_ROUND_OPTIONS = [1, 3, 5]
+const UPGRADE_BATTLE_PLAYERS = [2, 3, 4]
+const UPGRADE_BATTLE_CHANCE = 80
+const UPGRADE_BATTLE_ATTEMPTS = 3
+const UPGRADE_BATTLE_VALUE_MULTIPLIER = 1.05
 // Глифы: 5 перекрутов дропа и апгрейды x2/x3/x5/x10.
 const GLYPH_REROLLS = 5
 const GLYPH_UPGRADE_MULTIPLIERS = [2, 3, 5, 10]
@@ -3244,6 +3248,44 @@ function makeBattleOpponent(type) {
   }
 }
 
+function makeUpgradeBattleOpponents(count) {
+  const names = [...BATTLE_NAMES]
+  for (let index = names.length - 1; index > 0; index -= 1) {
+    const swapIndex = crypto.randomInt(0, index + 1)
+    ;[names[index], names[swapIndex]] = [names[swapIndex], names[index]]
+  }
+  return names.slice(0, Math.max(0, count)).map((name, index) => ({
+    id: `opponent-${index + 1}`,
+    name,
+    isPlayer: false,
+    label: 'Игрок',
+  }))
+}
+
+function nextUpgradeBattleSkin(current) {
+  const price = Math.max(0, Number(current?.price) || 0)
+  const pool = Array.isArray(SKINS_BY_PRICE) ? SKINS_BY_PRICE : []
+  if (!pool.length || !current) return current
+  const target = Math.max(price + 0.01, price * UPGRADE_BATTLE_VALUE_MULTIPLIER)
+  let low = 0
+  let high = pool.length
+  while (low < high) {
+    const mid = (low + high) >> 1
+    if (pool[mid].price <= price || pool[mid].id === current.id) low = mid + 1
+    else high = mid
+  }
+  const candidates = []
+  for (let index = low; index < Math.min(pool.length, low + 6); index += 1) {
+    const candidate = pool[index]
+    if (candidate.price > price && candidate.id !== current.id) candidates.push(candidate)
+  }
+  if (!candidates.length) return current
+  candidates.sort(
+    (a, b) => Math.abs(a.price - target) - Math.abs(b.price - target) || a.price - b.price,
+  )
+  return candidates[0]
+}
+
 /* ------------------------------------------------------------------ */
 /*  Presence & live drop feed                                          */
 /* ------------------------------------------------------------------ */
@@ -3420,6 +3462,7 @@ app.use(
     '/api/upgrade-many',
     '/api/craft',
     '/api/case-battle',
+    '/api/upgrade-battle',
     '/api/buy-skin',
     '/api/sell-skin',
     '/api/sell-many',
@@ -5077,6 +5120,153 @@ app.post('/api/case-battle', auth, (req, res) => {
       : mode === 'underdog'
         ? 'Поражение: у соперника сумма дешевле'
         : 'Поражение: у соперника сумма дороже',
+  })
+})
+
+app.post('/api/upgrade-battle', auth, (req, res) => {
+  const user = req.user
+  const baseSkin = SKIN_BY_ID.get(String(req.body?.skinId || ''))
+  if (!baseSkin || !(Number(baseSkin.price) > 0)) {
+    return sendError(res, 404, 'SKIN_NOT_FOUND', 'Выберите скин для апгрейд-батла')
+  }
+  const players = Math.trunc(Number(req.body?.players))
+  if (!UPGRADE_BATTLE_PLAYERS.includes(players)) {
+    return sendError(res, 400, 'BAD_PLAYERS', 'Выберите 2, 3 или 4 игрока')
+  }
+  const entry = roundGold(baseSkin.price)
+  if (user.balance + 1e-9 < entry) {
+    return sendError(res, 400, 'INSUFFICIENT_FUNDS', 'Недостаточно средств для покупки стартового скина', {
+      user: publicUser(user),
+      daily: buildDaily(),
+    })
+  }
+
+  const opponents = makeUpgradeBattleOpponents(players - 1)
+  const roster = [
+    { id: 'player', name: user.username, isPlayer: true, label: 'Вы' },
+    ...opponents,
+  ]
+  const participants = roster.map((participant) => {
+    let currentSkin = baseSkin
+    let successes = 0
+    const steps = []
+    for (let attempt = 1; attempt <= UPGRADE_BATTLE_ATTEMPTS; attempt += 1) {
+      const roll = crypto.randomInt(1, 101)
+      const success = roll <= UPGRADE_BATTLE_CHANCE
+      if (success) {
+        currentSkin = nextUpgradeBattleSkin(currentSkin) || currentSkin
+        successes += 1
+      }
+      steps.push({
+        attempt,
+        success,
+        roll,
+        chance: UPGRADE_BATTLE_CHANCE,
+        skin: { ...currentSkin },
+      })
+    }
+    return {
+      ...participant,
+      successes,
+      steps,
+      finalSkin: { ...currentSkin },
+    }
+  })
+
+  const maxSuccesses = Math.max(...participants.map((participant) => participant.successes))
+  let leaders = participants.filter((participant) => participant.successes === maxSuccesses)
+  let tiebreak = 'successes'
+  if (leaders.length > 1) {
+    const maxFinalPrice = Math.max(...leaders.map((participant) => participant.finalSkin.price))
+    const byValue = leaders.filter((participant) => participant.finalSkin.price === maxFinalPrice)
+    if (byValue.length < leaders.length) tiebreak = 'finalValue'
+    leaders = byValue
+    if (leaders.length > 1) {
+      tiebreak = 'random'
+      leaders = [leaders[crypto.randomInt(0, leaders.length)]]
+    }
+  }
+  const winner = leaders[0]
+
+  user.balance = roundGold(user.balance - entry)
+  const won = Boolean(winner?.isPlayer)
+  const payout = won
+    ? roundGold(participants.reduce((sum, participant) => sum + participant.finalSkin.price, 0))
+    : 0
+  const wonItems = []
+  if (won) {
+    for (const participant of participants) {
+      const entryItem = makeInventoryEntry(participant.finalSkin)
+      user.inventory.unshift(entryItem)
+      wonItems.push({
+        ...participant.finalSkin,
+        instanceId: entryItem.instanceId,
+        obtainedAt: entryItem.obtainedAt,
+        ownerName: participant.name,
+      })
+    }
+  }
+  const net = roundGold(payout - entry)
+  const player = participants[0]
+  const opponentTotal = Math.max(
+    0,
+    ...participants.slice(1).map((participant) => participant.finalSkin.price),
+  )
+
+  pushBattleHistory(user, {
+    mode: 'upgrade',
+    caseId: 'upgrade-battle',
+    caseName: `Апгрейд-батл · ${baseSkin.name}`,
+    rounds: UPGRADE_BATTLE_ATTEMPTS,
+    players,
+    opponent: {
+      name: opponents.map((opponent) => opponent.name).join(', '),
+      type: 'player',
+      label: 'Игроки',
+    },
+    winnerName: winner?.name || '',
+    winnerId: winner?.id || '',
+    tiebreak,
+    playerSuccesses: player.successes,
+    won,
+    entry,
+    payout,
+    net,
+    playerTotal: player.finalSkin.price,
+    opponentTotal,
+    playerSkins: [{ ...player.finalSkin }],
+    opponentSkins: participants.slice(1).map((participant) => ({ ...participant.finalSkin })),
+    participants: participants.map((participant) => ({
+      ...participant,
+      steps: participant.steps.map((step) => ({
+        ...step,
+        skin: { ...step.skin },
+      })),
+      finalSkin: { ...participant.finalSkin },
+    })),
+  })
+  saveState()
+
+  res.json({
+    ok: true,
+    mode: 'upgrade',
+    won,
+    players,
+    entry,
+    payout,
+    net,
+    tiebreak,
+    playerIndex: 0,
+    winnerId: winner?.id || '',
+    winnerName: winner?.name || '',
+    baseSkin,
+    participants,
+    wonItems,
+    user: publicUser(user),
+    daily: buildDaily(),
+    message: won
+      ? `Победа в апгрейд-батле! Забрано ${formatGold(payout)}`
+      : `Поражение: ${winner?.name || 'соперник'} оказался сильнее`,
   })
 })
 
