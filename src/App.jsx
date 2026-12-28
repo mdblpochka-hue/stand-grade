@@ -2921,11 +2921,6 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast, onUpg
                   <div className="text-[11px] font-extrabold tabular-nums text-white">
                     {formatPrice(displayPrice)}
                   </div>
-                  {deck.bonusCoins > 0 && (
-                    <div className="mt-0.5 text-[7px] font-black tabular-nums text-lime">
-                      +{formatPrice(deck.bonusCoins)} бонус
-                    </div>
-                  )}
                 </div>
                 <GlyphCardBack
                   deck={deck}
@@ -3076,11 +3071,6 @@ function GlyphSection({ glyphs = [], user, token, fast, onUpdate, onToast, onUpg
                           </span>
                           <span className="text-[9px] font-extrabold tabular-nums text-acid">
                             Итого {formatPrice(total)}
-                            {activeDeck.bonusCoins > 0 && (
-                              <span className="ml-1 text-lime">
-                                + {formatPrice(activeDeck.bonusCoins * openCount)} бонус
-                              </span>
-                            )}
                           </span>
                         </div>
                         <div className="mt-1.5 grid grid-cols-5 gap-1.5">

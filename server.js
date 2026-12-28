@@ -1284,9 +1284,9 @@ const CS2_GLYPH_DECKS = [
   { id: 'aurora', name: 'Аврора', subtitle: 'Печать северного света', kicker: 'AURORA SEAL', price: 6000, accent: '#5effc9' },
   { id: 'singularity', name: 'Сингулярность', subtitle: 'Предел вероятности', kicker: 'SINGULARITY', price: 12000, accent: '#ff7ad9' },
   { id: 'abyss', name: 'Бездна', subtitle: 'Последняя печать', kicker: 'ABYSS SEAL', price: 25000, accent: '#f3fff6' },
-  { id: 'obsidian', name: 'Обсидиан', subtitle: 'Печать хайроллера · бонус 7 500 КС', kicker: 'OBSIDIAN SEAL', price: 50000, targetRtp: 0.7, bonusCoins: 7500, accent: '#ff5c87' },
-  { id: 'crown', name: 'Корона', subtitle: 'Королевская печать · бонус 15 000 КС', kicker: 'CROWN SEAL', price: 100000, targetRtp: 0.7, bonusCoins: 15000, accent: '#ffcf4d' },
-  { id: 'infinity', name: 'Бесконечность', subtitle: 'Предел хайроллера · бонус 40 000 КС', kicker: 'INFINITY SEAL', price: 200000, targetRtp: 0.6, bonusCoins: 40000, accent: '#b58bff' },
+  { id: 'obsidian', name: 'Обсидиан', subtitle: 'Печать хайроллера', kicker: 'OBSIDIAN SEAL', price: 50000, targetRtp: 0.7, accent: '#ff5c87' },
+  { id: 'crown', name: 'Корона', subtitle: 'Королевская печать', kicker: 'CROWN SEAL', price: 100000, targetRtp: 0.7, accent: '#ffcf4d' },
+  { id: 'infinity', name: 'Бесконечность', subtitle: 'Предел хайроллера', kicker: 'INFINITY SEAL', price: 200000, targetRtp: 0.6, accent: '#b58bff' },
 ]
 const CS2_GLYPHS = CS2_SKINS.length ? CS2_GLYPH_DECKS.map(buildCs2GlyphDeck) : []
 const CS2_GLYPH_BY_ID = new Map(CS2_GLYPHS.map((deck) => [deck.id, deck]))
@@ -4203,9 +4203,7 @@ app.post('/api/open-glyph', auth, (req, res) => {
       rollId: crypto.randomUUID(),
     }
   })
-  const bonusPerCard = Math.max(0, Math.round(Number(deck.bonusCoins) || 0))
-  const bonusTotal = roundGold(bonusPerCard * count)
-  user.balance = roundGold(user.balance - totalPrice + bonusTotal)
+  user.balance = roundGold(user.balance - totalPrice)
   user.glyphDrop = {
     id: crypto.randomUUID(),
     deckId: deck.id,
@@ -4218,21 +4216,16 @@ app.post('/api/open-glyph', auth, (req, res) => {
   }
   saveState()
 
-  const bonusNote = bonusTotal > 0 ? ` · бонус +${formatGold(bonusTotal)}` : ''
   res.json({
     ok: true,
     deck: deck.payload,
     glyphDrop: publicGlyphDrop(user),
     winner: { ...drops[0].currentDrop },
     count,
-    bonusPerCard,
-    bonusTotal,
     user: publicUser(user),
     daily: buildDaily(),
     message:
-      count > 1
-        ? `Открыто ${count} глифов${bonusNote}`
-        : `Глиф раскрыт: ${drops[0].currentDrop.name}${bonusNote}`,
+      count > 1 ? `Открыто ${count} глифов` : `Глиф раскрыт: ${drops[0].currentDrop.name}`,
   })
 })
 
