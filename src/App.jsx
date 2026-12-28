@@ -4187,7 +4187,7 @@ function battleWheelRoll(step) {
   return normalized
 }
 
-function UpgradeBattleWheel({ step, size = 96, duration = 1150, spinKey, landed = false }) {
+function UpgradeBattleWheel({ step, size = 96, duration = 1150, spinKey, landed = false, tiebreak = false }) {
   const chance = Math.max(0, Math.min(100, Number(step?.chance) || UPGRADE_BATTLE_CHANCE))
   const won = Boolean(step?.success)
   return (
@@ -4216,7 +4216,7 @@ function UpgradeBattleWheel({ step, size = 96, duration = 1150, spinKey, landed 
               className="relative whitespace-nowrap text-[7px] font-black uppercase leading-none tracking-[0.1em]"
               style={{ color: won ? '#35ff87' : '#ff9aac' }}
             >
-              {won ? 'успех' : 'провал'}
+              {tiebreak ? (won ? 'прошёл' : 'выбыл') : won ? 'успех' : 'провал'}
             </span>
             <span
               className="relative mt-0.5 font-display text-[20px] font-black leading-none"
@@ -4258,6 +4258,7 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
   const [finished, setFinished] = useState(false)
   const [phase, setPhase] = useState('idle')
   const [spinKey, setSpinKey] = useState(0)
+  const [tiebreakIndex, setTiebreakIndex] = useState(0)
   const timing = fast ? UPGRADE_BATTLE_TIMING.fast : UPGRADE_BATTLE_TIMING.normal
 
   useEscape(() => setPickerOpen(false), pickerOpen)
@@ -4299,26 +4300,45 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
     (max, participant) => Math.max(max, participant.steps?.length || 0),
     0,
   )
+  const tiebreakRounds = useMemo(
+    () => (Array.isArray(result?.tiebreakRounds) ? result.tiebreakRounds : []),
+    [result],
+  )
 
   useEffect(() => {
     if (!result || finished || !totalRounds) return undefined
-    // Машина состояний показа: spin (крутятся колеса ещё активных игроков) →
-    // land (стрелки остановились, подсветка) → pause (новый скин) → ... → finish.
-    // Раунды идут, пока все участники не выбудут после своего первого провала.
+    // Машина состояний показа: spin (крутятся колёса) → land (стрелки
+    // остановились, подсветка) → pause (новый скин / следующий круг) → finish.
+    // Сначала идут апгрейды до первого провала, затем — тай-брейк на колёсах
+    // (50/33/25%), если у лидеров одинаковое число успешных апгрейдов.
     if (phase === 'spin') {
       const timer = setTimeout(() => setPhase('land'), timing.spin + 40)
       return () => clearTimeout(timer)
     }
     if (phase === 'land') {
       const timer = setTimeout(() => {
-        const next = revealedStep + 1
-        setRevealedStep(next)
-        const playerStep = result.participants?.[0]?.steps?.[revealedStep]
-        if (playerStep) {
-          if (playerStep.success) playCoin()
-          else playUiClick()
+        if (revealedStep < totalRounds) {
+          const next = revealedStep + 1
+          setRevealedStep(next)
+          const playerStep = result.participants?.[0]?.steps?.[revealedStep]
+          if (playerStep) {
+            if (playerStep.success) playCoin()
+            else playUiClick()
+          }
+          const moreUpgrades = next < totalRounds
+          const startsTiebreak = !moreUpgrades && tiebreakRounds.length > 0
+          setPhase(moreUpgrades || startsTiebreak ? 'pause' : 'finish')
+        } else {
+          const nextTiebreak = tiebreakIndex + 1
+          setTiebreakIndex(nextTiebreak)
+          const round = tiebreakRounds[tiebreakIndex]
+          const playerSpin = round?.spins?.find((spin) => spin.id === 'player')
+          if (playerSpin) {
+            if (playerSpin.success) playCoin()
+            else playUiClick()
+          }
+          setPhase(nextTiebreak < tiebreakRounds.length ? 'pause' : 'finish')
         }
-        setPhase(next >= totalRounds ? 'finish' : 'pause')
       }, timing.land)
       return () => clearTimeout(timer)
     }
@@ -4339,7 +4359,7 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
       return () => clearTimeout(timer)
     }
     return undefined
-  }, [result, finished, phase, revealedStep, timing, totalRounds, onToast])
+  }, [result, finished, phase, revealedStep, tiebreakIndex, tiebreakRounds, timing, totalRounds, onToast])
 
   useEffect(() => {
     if (!result || finished || phase !== 'spin') return undefined
@@ -4351,6 +4371,7 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
     setResult(null)
     setFinished(false)
     setRevealedStep(0)
+    setTiebreakIndex(0)
     setPhase('idle')
     setError('')
   }
@@ -4374,6 +4395,7 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
     setResult(null)
     setFinished(false)
     setRevealedStep(0)
+    setTiebreakIndex(0)
     setPhase('idle')
     try {
       const data = await apiRequest('/api/upgrade-battle', {
@@ -4384,6 +4406,7 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
       onUpdate(data)
       setResult(data)
       setRevealedStep(0)
+      setTiebreakIndex(0)
       setFinished(false)
       setSpinKey((value) => value + 1)
       setPhase('spin')
@@ -4406,13 +4429,27 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
   })
   const playerActiveStep = result?.participants?.[0]?.steps?.[revealedStep] || null
   const wheelActive = phase === 'spin' || phase === 'land'
+  const tiebreakPending = tiebreakRounds.length > 0 && revealedStep >= totalRounds
+  const currentTiebreak =
+    tiebreakPending && tiebreakIndex < tiebreakRounds.length
+      ? tiebreakRounds[tiebreakIndex]
+      : null
+  const tiebreakStage = Boolean(currentTiebreak)
+  const tiebreakWheelActive = tiebreakStage && wheelActive
+  const stillInTiebreak = new Set(
+    tiebreakRounds
+      .slice(tiebreakIndex)
+      .flatMap((round) => (round.spins || []).map((spin) => spin.id)),
+  )
+  const playerTiebreakSpin =
+    currentTiebreak?.spins?.find((spin) => spin.id === 'player') || null
 
   return (
     <>
       <SectionHeading
         eyebrow="Апгрейд-батл"
         title="Апгрейд-батл"
-        description="2, 3 или 4 игрока покупают одинаковый скин и апгрейдят его с шансом 80%, пока не провалят апгрейд — после неудачи игрок выбывает, а его последний скин остаётся финальным. Побеждает тот, у кого больше успешных апгрейдов, и забирает финальный скин каждого. При равенстве — более дорогой финальный скин, затем случайный выбор."
+        description="2, 3 или 4 игрока покупают одинаковый скин и апгрейдят его с шансом 80%, пока не провалят апгрейд — после неудачи игрок выбывает, а его последний скин остаётся финальным. Побеждает тот, у кого больше успешных апгрейдов, и забирает финальный скин каждого. Если у лидеров поровну успешных — тай-брейк на колёсах (50/50, 33% или 25%), пока не останется один победитель."
         action={
           <span className="chip !border-acid/20 !text-acid/75">
             <Icon name="refresh" size={11} />
@@ -4502,8 +4539,9 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
               <span className="font-black text-white/70">{formatPrice(entry)}</span>. Затем все апгрейдят его
               с шансом <span className="font-black text-acid">{UPGRADE_BATTLE_CHANCE}%</span>, пока не
               случится первый провал — после неудачи игрок выбывает и больше не крутит колесо. Победитель
-              забирает последний выбитый скин каждого участника. При равенстве успешных апгрейдов побеждает
-              более дорогой финальный скин, при равенстве — случайный выбор.
+              забирает последний выбитый скин каждого участника. Если у лидеров одинаковое число успешных
+              апгрейдов, запускается тай-брейк: своё колесо на каждого (2 игрока — 50/50, 3 — по 33%, 4 — по
+              25%); скины не меняются, а колёса крутятся, пока не останется один победитель.
             </div>
 
             <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2.5">
@@ -4546,37 +4584,68 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
               <div className="text-[8px] font-black uppercase tracking-[0.16em] text-white/30">
                 Арена · {result ? `${result.players} игрока` : `${players} игрока`}
               </div>
-              {result && !finished && (
-                <span className="flex items-center gap-2 text-[8px] font-bold text-acid/75">
-                  {wheelActive ? (
-                    <span className="spin-ring h-3 w-3 rounded-full border-2 border-acid/20 border-t-acid" />
-                  ) : (
-                    <span className="h-1.5 w-1.5 rounded-full bg-acid/50" />
-                  )}
-                  {phase === 'spin'
-                    ? playerActiveStep
-                      ? `Апгрейд ${revealedStep + 1} · крутим`
-                      : `Апгрейд ${revealedStep + 1} · соперники крутят`
-                    : phase === 'land'
-                      ? playerActiveStep
-                        ? `Апгрейд ${revealedStep + 1} · ${playerActiveStep.success ? 'успех' : 'провал'}`
-                        : `Апгрейд ${revealedStep + 1} · соперники`
-                      : `Апгрейд ${revealedStep} · готово`}
-                </span>
-              )}
-              {result && finished && (
-                <span
-                  className={cx(
-                    'rounded-md border px-2 py-1 text-[8px] font-black uppercase tracking-[0.08em]',
-                    result.won
-                      ? 'border-acid/30 bg-acid/[0.1] text-acid'
-                      : 'border-[#ff7189]/25 bg-[#ff7189]/[0.08] text-[#ff9aac]',
-                  )}
-                >
-                  {result.won ? 'победа' : 'поражение'}
-                </span>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {result && !finished && tiebreakPending && (
+                  <span className="rounded-md border border-[#ffd166]/30 bg-[#ffd166]/[0.08] px-2 py-1 text-[7px] font-black uppercase tracking-[0.08em] text-[#ffd166]">
+                    тай-брейк
+                  </span>
+                )}
+                {result && !finished && (
+                  <span className="flex items-center gap-2 text-[8px] font-bold text-acid/75">
+                    {wheelActive ? (
+                      <span className="spin-ring h-3 w-3 rounded-full border-2 border-acid/20 border-t-acid" />
+                    ) : (
+                      <span className="h-1.5 w-1.5 rounded-full bg-acid/50" />
+                    )}
+                    {tiebreakStage
+                      ? phase === 'spin'
+                        ? `Колесо ${currentTiebreak.chance}% · крутим`
+                        : phase === 'land'
+                          ? `Колесо ${currentTiebreak.chance}% · ${playerTiebreakSpin ? (playerTiebreakSpin.success ? 'прошёл' : 'выбыл') : 'результат'}`
+                          : `Колесо ${currentTiebreak.chance}% · ${currentTiebreak.players} ${plural(currentTiebreak.players, ['игрок', 'игрока', 'игроков'])}`
+                      : phase === 'spin'
+                        ? playerActiveStep
+                          ? `Апгрейд ${revealedStep + 1} · крутим`
+                          : `Апгрейд ${revealedStep + 1} · соперники крутят`
+                        : phase === 'land'
+                          ? playerActiveStep
+                            ? `Апгрейд ${revealedStep + 1} · ${playerActiveStep.success ? 'успех' : 'провал'}`
+                            : `Апгрейд ${revealedStep + 1} · соперники`
+                          : phase === 'finish' && tiebreakPending
+                            ? 'Тай-брейк завершён'
+                            : `Апгрейд ${revealedStep} · готово`}
+                  </span>
+                )}
+                {result && finished && (
+                  <span
+                    className={cx(
+                      'rounded-md border px-2 py-1 text-[8px] font-black uppercase tracking-[0.08em]',
+                      result.won
+                        ? 'border-acid/30 bg-acid/[0.1] text-acid'
+                        : 'border-[#ff7189]/25 bg-[#ff7189]/[0.08] text-[#ff9aac]',
+                    )}
+                  >
+                    {result.won ? 'победа' : 'поражение'}
+                  </span>
+                )}
+              </div>
             </div>
+
+            {result && !finished && tiebreakPending && (
+              <div className="mt-2 flex items-start gap-2 rounded-lg border border-[#ffd166]/25 bg-[#ffd166]/[0.06] px-3 py-2 text-[8px] font-semibold leading-relaxed text-[#ffe6a3]/85">
+                <Icon name="crown" size={12} className="mt-0.5 shrink-0 text-[#ffd166]" />
+                <span>
+                  У лидеров одинаковое число успешных апгрейдов — тай-брейк. У каждого своё колесо:{' '}
+                  <span className="font-black text-[#ffd166]">
+                    {currentTiebreak
+                      ? `${currentTiebreak.chance}%`
+                      : `${tiebreakRounds[0]?.chance ?? 50}%`}
+                  </span>{' '}
+                  на игрока. Скины не меняются: прошедшие остаются, выбывшие выходят, круг повторяется, пока
+                  не останется один победитель.
+                </span>
+              </div>
+            )}
 
             {!result ? (
               <div className="mt-3 flex min-h-[300px] flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.08] bg-white/[0.015] px-5 text-center">
@@ -4589,7 +4658,7 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
                 <div className="mt-1.5 max-w-[310px] text-[9px] leading-relaxed text-white/32">
                   Выберите стартовый скин и количество игроков, затем нажмите «В бой». Колесо крутится, пока
                   игрок не провалит апгрейд: после неудачи он выбывает, а победитель забирает последний скин
-                  каждого участника.
+                  каждого участника. При равенстве успешных — тай-брейк на колёсах без изменения скинов.
                 </div>
               </div>
             ) : (
@@ -4607,19 +4676,29 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
                   {shownParticipants.map((participant) => {
                     const isWinner = finished && participant.id === result.winnerId
                     const meta = RARITY[participant.currentSkin?.rarity] || RARITY.Common
-                    const activeStep = participant.steps[revealedStep] || null
-                    const showWheel = Boolean(activeStep) && wheelActive
+                    const normalStep = participant.steps[revealedStep] || null
+                    const tiebreakSpin =
+                      currentTiebreak?.spins?.find((spin) => spin.id === participant.id) || null
+                    const activeSpin = tiebreakStage ? tiebreakSpin : normalStep
+                    const showWheel = Boolean(activeSpin) && wheelActive
                     const landed = phase === 'land'
-                    const stepSucceeded = Boolean(activeStep?.success)
+                    const stepSucceeded = Boolean(activeSpin?.success)
+                    const inTiebreakRunning =
+                      tiebreakPending && !finished && stillInTiebreak.has(participant.id)
                     const dropped =
                       !finished &&
                       phase !== 'finish' &&
                       participant.steps.length > 0 &&
-                      participant.steps.length <= revealedStep
+                      participant.steps.length <= revealedStep &&
+                      (!tiebreakPending || !stillInTiebreak.has(participant.id))
                     const visibleSteps = participant.steps.slice(
                       0,
-                      Math.min(participant.steps.length, revealedStep + (showWheel ? 1 : 0)),
+                      Math.min(
+                        participant.steps.length,
+                        revealedStep + (!tiebreakStage && showWheel ? 1 : 0),
+                      ),
                     )
+                    const activePillIndex = !tiebreakStage && showWheel ? revealedStep : -1
                     return (
                       <div
                         key={participant.id}
@@ -4651,7 +4730,12 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
                             )}
                             {dropped && (
                               <span className="shrink-0 rounded border border-[#ff5d7a]/25 bg-[#ff5d7a]/[0.08] px-1 py-0.5 text-[6px] font-black uppercase tracking-[0.08em] text-[#ff9aac]">
-                                {participant.maxed ? 'максимум' : 'выбыл'}
+                                {participant.maxed && !tiebreakPending ? 'максимум' : 'выбыл'}
+                              </span>
+                            )}
+                            {inTiebreakRunning && (
+                              <span className="shrink-0 rounded border border-[#ffd166]/30 bg-[#ffd166]/[0.08] px-1 py-0.5 text-[6px] font-black uppercase tracking-[0.08em] text-[#ffd166]">
+                                тай-брейк
                               </span>
                             )}
                           </div>
@@ -4665,7 +4749,7 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
                           {visibleSteps.map((step, index) => {
                             const revealed = index < revealedStep
                             const success = step.success
-                            const resolving = index === revealedStep && showWheel
+                            const resolving = index === activePillIndex
                             return (
                               <span
                                 key={index}
@@ -4728,7 +4812,7 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
                               победитель
                             </span>
                           )}
-                          {showWheel && activeStep && (
+                          {showWheel && activeSpin && (
                             <>
                               <div
                                 className={cx(
@@ -4741,11 +4825,12 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
                                 )}
                               >
                                 <UpgradeBattleWheel
-                                  step={activeStep}
+                                  step={activeSpin}
                                   size={96}
                                   duration={timing.spin}
-                                  spinKey={`${result?.id || 'battle'}-${spinKey}-${participant.id}`}
+                                  spinKey={`${result?.id || 'battle'}-${tiebreakStage ? `tb-${tiebreakIndex}` : `up-${revealedStep}`}-${spinKey}-${participant.id}`}
                                   landed={landed}
+                                  tiebreak={tiebreakStage}
                                 />
                               </div>
                               {landed && (

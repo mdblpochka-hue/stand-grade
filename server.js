@@ -132,7 +132,11 @@ const CRAFT_MAX_ITEMS = 10
 const CRAFT_PROFIT_CHANCE = 1 / 3
 const BATTLE_ROUND_OPTIONS = [1, 3, 5]
 const UPGRADE_BATTLE_PLAYERS = [2, 3, 4]
-const UPGRADE_BATTLE_CHANCE = 80
+// Шанс успешного апгрейда (по умолчанию 80%); можно переопределить для тестов/тюнинга.
+const UPGRADE_BATTLE_CHANCE = Math.max(
+  1,
+  Math.min(100, Number(process.env.UPGRADE_BATTLE_CHANCE) || 80),
+)
 // Апгрейды идут до первого провала; лимит — только страховка от бесконечного цикла.
 const UPGRADE_BATTLE_MAX_ATTEMPTS = 100
 const UPGRADE_BATTLE_VALUE_MULTIPLIER = 1.05
@@ -5571,19 +5575,57 @@ app.post('/api/upgrade-battle', auth, (req, res) => {
   })
 
   const maxSuccesses = Math.max(...participants.map((participant) => participant.successes))
-  let leaders = participants.filter((participant) => participant.successes === maxSuccesses)
+  const leaders = participants.filter((participant) => participant.successes === maxSuccesses)
   let tiebreak = 'successes'
+  const tiebreakRounds = []
+  let winner = leaders[0] || participants[0]
   if (leaders.length > 1) {
-    const maxFinalPrice = Math.max(...leaders.map((participant) => participant.finalSkin.price))
-    const byValue = leaders.filter((participant) => participant.finalSkin.price === maxFinalPrice)
-    if (byValue.length < leaders.length) tiebreak = 'finalValue'
-    leaders = byValue
-    if (leaders.length > 1) {
-      tiebreak = 'random'
-      leaders = [leaders[crypto.randomInt(0, leaders.length)]]
+    // Все лидеры провалились одновременно (или набрали поровну) — тай-брейк:
+    // у каждого своё колесо с шансом 1/N (50/33/25%). Прошедшие (зелёная зона)
+    // остаются, выбывшие выходят; если не прошёл никто — круг повторяется.
+    // Скины и выплаты тай-брейк не меняет — крутим до одного победителя.
+    tiebreak = 'wheel'
+    let remaining = leaders.map((participant) => ({ id: participant.id, name: participant.name }))
+    let guard = 0
+    while (remaining.length > 1 && guard < 200) {
+      guard += 1
+      const count = remaining.length
+      const chance =
+        count === 2 ? 50 : count === 3 ? 33 : count === 4 ? 25 : Math.max(1, Math.round(100 / count))
+      const spins = []
+      const survivors = []
+      for (const entry of remaining) {
+        const roll = crypto.randomInt(1, 101)
+        const success = roll <= chance
+        spins.push({
+          id: entry.id,
+          name: entry.name,
+          isPlayer: entry.id === 'player',
+          success,
+          roll,
+          chance,
+        })
+        if (success) survivors.push(entry)
+      }
+      tiebreakRounds.push({
+        round: guard,
+        players: count,
+        chance,
+        spins,
+        survivors: survivors.map((entry) => entry.id),
+      })
+      if (survivors.length === 1) {
+        remaining = survivors
+        break
+      }
+      if (survivors.length > 1) remaining = survivors
+      // 0 прошедших — повторяем круг с тем же составом и тем же шансом.
     }
+    if (remaining.length > 1) {
+      remaining = [remaining[crypto.randomInt(0, remaining.length)]]
+    }
+    winner = participants.find((participant) => participant.id === remaining[0]?.id) || leaders[0]
   }
-  const winner = leaders[0]
 
   user.balance = roundGold(user.balance - entry)
   const won = Boolean(winner?.isPlayer)
@@ -5625,6 +5667,11 @@ app.post('/api/upgrade-battle', auth, (req, res) => {
     winnerName: winner?.name || '',
     winnerId: winner?.id || '',
     tiebreak,
+    tiebreakRounds: tiebreakRounds.map((round) => ({
+      ...round,
+      spins: round.spins.map((spin) => ({ ...spin })),
+      survivors: [...round.survivors],
+    })),
     playerSuccesses: player.successes,
     won,
     entry,
@@ -5654,6 +5701,7 @@ app.post('/api/upgrade-battle', auth, (req, res) => {
     payout,
     net,
     tiebreak,
+    tiebreakRounds,
     playerIndex: 0,
     winnerId: winner?.id || '',
     winnerName: winner?.name || '',
