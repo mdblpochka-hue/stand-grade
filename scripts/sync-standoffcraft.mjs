@@ -69,6 +69,36 @@ function orientSkin(skin) {
   }
 }
 
+const CONTAINER_WEAPONS = new Set([
+  '',
+  'Case',
+  'Crate',
+  'Box',
+  'Weapon Case',
+  'Sticker Pack',
+  'Charm Pack',
+  'Graffiti Pack',
+  'GOLD PASS',
+])
+
+// StandoffCraft отдаёт кейсы/наборы как Nameless или с редкостью оружия.
+// Для витрины у них отдельные категории, чтобы не показывать «Безымянный».
+function containerRarity(oriented) {
+  const weapon = String(oriented.weapon || '').trim()
+  const lower = String(oriented.name || '').trim().toLowerCase()
+  if (!CONTAINER_WEAPONS.has(weapon)) return null
+  if (weapon === 'GOLD PASS' || lower.includes('gold pass')) return 'Pass'
+  if (weapon === 'Sticker Pack' || lower.includes('sticker pack')) return 'StickerPack'
+  if (weapon === 'Charm Pack' || lower.includes('charm pack') || lower.includes('charms pack')) return 'CharmPack'
+  if (weapon === 'Graffiti Pack' || lower.includes('graffiti pack')) return 'GraffitiPack'
+  if (lower.includes('gift box') || lower === 'gift box') return 'Gift'
+  if (lower.includes('fragment')) return 'Fragment'
+  if (weapon === 'Weapon Case' || weapon === 'Case' || lower.endsWith('case') || lower.includes(' case')) return 'Case'
+  if (weapon === 'Crate' || lower.endsWith('crate') || lower.includes(' crate')) return 'Crate'
+  if (weapon === 'Box' || lower.startsWith('box ')) return 'Box'
+  return null
+}
+
 function displayName(skin) {
   const oriented = orientSkin(skin)
   const base =
@@ -125,7 +155,7 @@ async function main() {
         name: displayName(skin),
         baseName: oriented.name,
         weapon: oriented.weapon,
-        rarity: skin.rarity,
+        rarity: containerRarity(oriented) || skin.rarity,
         price: Number(skin.price),
         image: skin.imageUrlWebp || skin.image,
         imagePng: skin.image,

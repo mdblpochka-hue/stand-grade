@@ -988,6 +988,21 @@ function getNormalPool(config) {
   return normalPoolCache.get(config.id)
 }
 
+const CONTAINER_RARITIES = new Set([
+  'Case',
+  'Crate',
+  'Box',
+  'StickerPack',
+  'CharmPack',
+  'GraffitiPack',
+  'Pass',
+  'Fragment',
+  'Gift',
+])
+function caseBreakdownRarity(rarity) {
+  return CONTAINER_RARITIES.has(rarity) ? 'Containers' : rarity
+}
+
 function buildCasePayload(
   config,
   {
@@ -1032,9 +1047,13 @@ function buildCasePayload(
     .sort((a, b) => b.price - a.price)
     .slice(0, showcaseLimit)
 
-  const rarityBreakdown = rarityOrder.map((rarity) => {
+  const breakdownOrder = [
+    ...rarityOrder,
+    ...new Set(fullContents.map((item) => caseBreakdownRarity(item.rarity))),
+  ].filter((rarity, index, list) => list.indexOf(rarity) === index)
+  const rarityBreakdown = breakdownOrder.map((rarity) => {
     const chance = fullContents
-      .filter((item) => item.rarity === rarity)
+      .filter((item) => caseBreakdownRarity(item.rarity) === rarity)
       .reduce((sum, item) => sum + item.chance, 0)
     return { rarity, chance }
   }).filter((row) => row.chance > 0)
@@ -3287,6 +3306,13 @@ function buildCraftPlan(user, rawIds) {
   const rarity = skins[0].rarity
   if (skins.some((skin) => skin.rarity !== rarity)) {
     return { ok: false, code: 'DIFFERENT_RARITY', message: 'Все предметы должны быть одной редкости' }
+  }
+  if (!RARITY_ORDER.includes(rarity)) {
+    return {
+      ok: false,
+      code: 'NOT_CRAFTABLE',
+      message: 'Кейсы, наборы и пропуска нельзя использовать в крафте',
+    }
   }
 
   const outputRarity = nextRarityOf(rarity)

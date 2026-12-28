@@ -79,6 +79,17 @@ const CS2_RARITY_ORDER = [
   'Contraband',
 ]
 let RARITY_ORDER = STAND_RARITY_ORDER
+const STAND_CONTAINER_RARITIES = [
+  'Case',
+  'Crate',
+  'Box',
+  'StickerPack',
+  'CharmPack',
+  'GraffitiPack',
+  'Pass',
+  'Fragment',
+  'Gift',
+]
 
 const RARITY = {
   Common: { label: 'Common', ru: 'Обычный', color: '#a7b5aa', glow: 'rgba(167,181,170,.14)' },
@@ -88,6 +99,16 @@ const RARITY = {
   Legendary: { label: 'Legendary', ru: 'Легендарный', color: '#ff6bd6', glow: 'rgba(255,107,214,.18)' },
   Arcane: { label: 'Arcane', ru: 'Аркан', color: '#ff5d8f', glow: 'rgba(255,93,143,.16)' },
   Nameless: { label: 'Nameless', ru: 'Безымянный', color: '#ffe45c', glow: 'rgba(255,228,92,.2)' },
+  Case: { label: 'Case', ru: 'Кейс', color: '#ffd166', glow: 'rgba(255,209,102,.18)' },
+  Crate: { label: 'Crate', ru: 'Ящик', color: '#f0b45c', glow: 'rgba(240,180,92,.18)' },
+  Box: { label: 'Box', ru: 'Коробка', color: '#e09a4f', glow: 'rgba(224,154,79,.18)' },
+  StickerPack: { label: 'Sticker Pack', ru: 'Набор стикеров', color: '#7fe3ff', glow: 'rgba(127,227,255,.16)' },
+  CharmPack: { label: 'Charm Pack', ru: 'Набор брелоков', color: '#ff9ed6', glow: 'rgba(255,158,214,.16)' },
+  GraffitiPack: { label: 'Graffiti Pack', ru: 'Набор граффити', color: '#9cff8f', glow: 'rgba(156,255,143,.16)' },
+  Pass: { label: 'Gold Pass', ru: 'Gold Pass', color: '#ffe45c', glow: 'rgba(255,228,92,.2)' },
+  Fragment: { label: 'Fragment', ru: 'Фрагмент', color: '#c8b6ff', glow: 'rgba(200,182,255,.16)' },
+  Gift: { label: 'Gift', ru: 'Подарок', color: '#ff9b9b', glow: 'rgba(255,155,155,.16)' },
+  Containers: { label: 'Containers', ru: 'Контейнеры', color: '#ffd166', glow: 'rgba(255,209,102,.18)' },
   'Consumer Grade': { label: 'Ширпотреб', ru: 'Ширпотреб', color: '#b0c3d9', glow: 'rgba(176,195,217,.14)' },
   'Industrial Grade': { label: 'Промышленное', ru: 'Промышленное', color: '#5e98d9', glow: 'rgba(94,152,217,.15)' },
   'Mil-Spec Grade': { label: 'Армейское', ru: 'Армейское', color: '#4b69ff', glow: 'rgba(75,105,255,.17)' },
@@ -587,6 +608,16 @@ const FALLBACK_PALETTES = {
   Legendary: ['#ffe3f6', '#ff6bd6', '#4a1238'],
   Arcane: ['#ffdce6', '#ff5c87', '#430d1c'],
   Nameless: ['#fff9d6', '#ffe45c', '#4d3b00'],
+  Case: ['#fff5d6', '#ffd166', '#4d3b00'],
+  Crate: ['#fff0d6', '#f0b45c', '#4a3208'],
+  Box: ['#ffecd6', '#e09a4f', '#472a0a'],
+  StickerPack: ['#e6f9ff', '#7fe3ff', '#0c3340'],
+  CharmPack: ['#ffe6f5', '#ff9ed6', '#45102e'],
+  GraffitiPack: ['#e9ffe6', '#9cff8f', '#123d0e'],
+  Pass: ['#fff9d6', '#ffe45c', '#4d3b00'],
+  Fragment: ['#f0eaff', '#c8b6ff', '#2d1f57'],
+  Gift: ['#ffe9e9', '#ff9b9b', '#4a1616'],
+  Containers: ['#fff5d6', '#ffd166', '#4d3b00'],
 }
 
 const WEAPON_KIND = {
@@ -2079,7 +2110,12 @@ function UpgradeShop({ catalog, balance, token, onUpdate, onToast, onBought, onC
     const max = maxPrice ? Number(maxPrice) : Infinity
     return catalog
       .filter((skin) => skin.price >= min && skin.price <= max)
-      .filter((skin) => rarity === 'all' || skin.rarity === rarity)
+      .filter((skin) =>
+        rarity === 'all' ||
+        (rarity === 'containers'
+          ? STAND_CONTAINER_RARITIES.includes(skin.rarity)
+          : skin.rarity === rarity),
+      )
       .filter(
         (skin) =>
           !normalized ||
@@ -2197,6 +2233,25 @@ function UpgradeShop({ catalog, balance, token, onUpdate, onToast, onBought, onC
               </button>
             )
           })}
+          {ACTIVE_GAME !== 'cs2' && (
+            <button
+              type="button"
+              onClick={() => setRarity('containers')}
+              className={cx(
+                'shrink-0 rounded-lg border px-2.5 py-1.5 text-[8px] font-extrabold transition',
+                rarity === 'containers'
+                  ? 'bg-white/[0.06] text-white'
+                  : 'border-white/[0.07] bg-white/[0.02] text-white/32 hover:text-white/60',
+              )}
+              style={
+                rarity === 'containers'
+                  ? { borderColor: '#ffd16645', color: '#ffd166' }
+                  : undefined
+              }
+            >
+              Контейнеры
+            </button>
+          )}
         </div>
       </div>
 
@@ -3593,7 +3648,7 @@ function CraftSection({ user, token, onUpdate, onToast }) {
   const groups = useMemo(() => {
     const map = {}
     for (const item of inventory) {
-      if (item.rarity === 'Nameless') continue
+      if (!RARITY_ORDER.includes(item.rarity) || item.rarity === 'Nameless') continue
       if (!map[item.rarity]) map[item.rarity] = []
       map[item.rarity].push(item)
     }
@@ -4127,7 +4182,9 @@ function CraftSection({ user, token, onUpdate, onToast }) {
 }
 
 function rareCountLabel(inventory) {
-  const total = inventory.filter((item) => item.rarity !== 'Nameless').length
+  const total = inventory.filter(
+    (item) => RARITY_ORDER.includes(item.rarity) && item.rarity !== 'Nameless',
+  ).length
   return `${total} ${plural(total, ['предмет', 'предмета', 'предметов'])} для крафта`
 }
 
@@ -10445,7 +10502,12 @@ function StoreModal({ catalog, balance, token, onClose, onUpdate, onToast }) {
     const max = maxPrice ? Number(maxPrice) : Infinity
     return catalog
       .filter((skin) => skin.price >= min && skin.price <= max)
-      .filter((skin) => filter === 'all' || skin.rarity === filter)
+      .filter((skin) =>
+        filter === 'all' ||
+        (filter === 'containers'
+          ? STAND_CONTAINER_RARITIES.includes(skin.rarity)
+          : skin.rarity === filter),
+      )
       .filter((skin) => !normalized || skin.name.toLowerCase().includes(normalized) || skin.weapon.toLowerCase().includes(normalized))
       .sort((a, b) => (sort === 'asc' ? a.price - b.price : b.price - a.price))
   }, [catalog, filter, query, sort, minPrice, maxPrice])
@@ -10563,6 +10625,25 @@ function StoreModal({ catalog, balance, token, onClose, onUpdate, onToast }) {
                   </button>
                 )
               })}
+              {ACTIVE_GAME !== 'cs2' && (
+                <button
+                  type="button"
+                  onClick={() => setFilter('containers')}
+                  className={cx(
+                    'shrink-0 rounded-lg border px-2.5 py-1.5 text-[8px] font-extrabold transition',
+                    filter === 'containers'
+                      ? 'bg-white/[0.06] text-white'
+                      : 'border-white/[0.07] bg-white/[0.025] text-white/32 hover:text-white/60',
+                  )}
+                  style={
+                    filter === 'containers'
+                      ? { borderColor: '#ffd16645', color: '#ffd166' }
+                      : undefined
+                  }
+                >
+                  Контейнеры
+                </button>
+              )}
             </div>
           </div>
 
