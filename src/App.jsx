@@ -87,7 +87,7 @@ const RARITY = {
   Epic: { label: 'Epic', ru: 'Эпический', color: '#b777ff', glow: 'rgba(183,119,255,.16)' },
   Legendary: { label: 'Legendary', ru: 'Легендарный', color: '#ff6bd6', glow: 'rgba(255,107,214,.18)' },
   Arcane: { label: 'Arcane', ru: 'Аркан', color: '#ff5d8f', glow: 'rgba(255,93,143,.16)' },
-  Nameless: { label: 'Nameless', ru: 'Безымянный', color: '#ffe45c', glow: 'rgba(255,228,92,.2)' },
+  Nameless: { label: 'Nameless', ru: 'Nameless', color: '#ffe45c', glow: 'rgba(255,228,92,.2)' },
   'Consumer Grade': { label: 'Ширпотреб', ru: 'Ширпотреб', color: '#b0c3d9', glow: 'rgba(176,195,217,.14)' },
   'Industrial Grade': { label: 'Промышленное', ru: 'Промышленное', color: '#5e98d9', glow: 'rgba(94,152,217,.15)' },
   'Mil-Spec Grade': { label: 'Армейское', ru: 'Армейское', color: '#4b69ff', glow: 'rgba(75,105,255,.17)' },
