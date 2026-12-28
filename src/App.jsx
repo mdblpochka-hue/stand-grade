@@ -4168,8 +4168,77 @@ function makeBattleReel(caseData, winner, side, round) {
   return reel
 }
 
-const UPGRADE_BATTLE_ATTEMPTS = 3
 const UPGRADE_BATTLE_CHANCE = 80
+const UPGRADE_BATTLE_TIMING = {
+  normal: { spin: 950, land: 320, pause: 240, finish: 420 },
+  fast: { spin: 420, land: 130, pause: 90, finish: 180 },
+}
+
+function battleWheelRoll(step) {
+  const chance = Math.max(0, Math.min(100, Number(step?.chance) || 0))
+  const roll = Number(step?.roll)
+  if (!Number.isFinite(roll)) {
+    return step?.success ? chance * 0.7 : chance + (100 - chance) * 0.6
+  }
+  const normalized = Math.max(0, Math.min(100, roll))
+  // Сервер считает успех при roll <= chance, а колесо — при roll < chance.
+  if (step?.success && normalized >= chance) return Math.max(0, chance - 0.01)
+  if (!step?.success && normalized <= chance) return Math.min(100, chance + 0.01)
+  return normalized
+}
+
+function UpgradeBattleWheel({ step, size = 96, duration = 1150, spinKey, landed = false }) {
+  const chance = Math.max(0, Math.min(100, Number(step?.chance) || UPGRADE_BATTLE_CHANCE))
+  const won = Boolean(step?.success)
+  return (
+    <div
+      className={cx(
+        'relative flex items-center justify-center rounded-full',
+        landed
+          ? won
+            ? 'ub-wheel-land ub-wheel-win ring-2 ring-[#35ff87]/75 shadow-[0_0_30px_rgba(53,255,135,.5)]'
+            : 'ub-wheel-land ub-wheel-lose ring-2 ring-[#ff5d7a]/80 shadow-[0_0_30px_rgba(255,93,122,.45)]'
+          : 'ub-wheel-spin',
+      )}
+      style={{ '--acid': 'rgb(53 255 135)' }}
+    >
+      <ProbabilityWheel
+        chance={chance}
+        roll={battleWheelRoll(step)}
+        guaranteed={false}
+        size={size}
+        duration={duration}
+        spinKey={spinKey}
+      >
+        {landed ? (
+          <>
+            <span
+              className="relative whitespace-nowrap text-[7px] font-black uppercase leading-none tracking-[0.1em]"
+              style={{ color: won ? '#35ff87' : '#ff9aac' }}
+            >
+              {won ? 'успех' : 'провал'}
+            </span>
+            <span
+              className="relative mt-0.5 font-display text-[20px] font-black leading-none"
+              style={{ color: won ? '#35ff87' : '#ff9aac' }}
+            >
+              {won ? '✓' : '✕'}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="relative whitespace-nowrap text-[6px] font-black uppercase leading-none tracking-[0.14em] text-white/35">
+              шанс
+            </span>
+            <span className="relative mt-0.5 whitespace-nowrap font-display text-[15px] font-black leading-none tracking-[-0.04em] text-white">
+              {Math.round(chance)}%
+            </span>
+          </>
+        )}
+      </ProbabilityWheel>
+    </div>
+  )
+}
 
 function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast }) {
   const availableSkins = useMemo(
@@ -4187,6 +4256,9 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
   const [error, setError] = useState('')
   const [revealedStep, setRevealedStep] = useState(0)
   const [finished, setFinished] = useState(false)
+  const [phase, setPhase] = useState('idle')
+  const [spinKey, setSpinKey] = useState(0)
+  const timing = fast ? UPGRADE_BATTLE_TIMING.fast : UPGRADE_BATTLE_TIMING.normal
 
   useEscape(() => setPickerOpen(false), pickerOpen)
 
@@ -4223,27 +4295,63 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
   }, [availableSkins, skinQuery, skinSort])
   const visibleSkinOptions = skinOptions.slice(0, skinLimit)
 
+  const totalRounds = (result?.participants || []).reduce(
+    (max, participant) => Math.max(max, participant.steps?.length || 0),
+    0,
+  )
+
   useEffect(() => {
-    if (!result || finished) return undefined
-    if (revealedStep >= UPGRADE_BATTLE_ATTEMPTS) {
-      const timer = setTimeout(() => {
-        setFinished(true)
-        playCaseResult(result.won ? 'Arcane' : 'Common')
-        if (result.message) onToast(result.message, result.won ? 'success' : 'error')
-      }, fast ? 160 : 420)
+    if (!result || finished || !totalRounds) return undefined
+    // Машина состояний показа: spin (крутятся колеса ещё активных игроков) →
+    // land (стрелки остановились, подсветка) → pause (новый скин) → ... → finish.
+    // Раунды идут, пока все участники не выбудут после своего первого провала.
+    if (phase === 'spin') {
+      const timer = setTimeout(() => setPhase('land'), timing.spin + 40)
       return () => clearTimeout(timer)
     }
-    const timer = setTimeout(
-      () => setRevealedStep((step) => step + 1),
-      revealedStep === 0 ? (fast ? 180 : 420) : fast ? 230 : 650,
-    )
-    return () => clearTimeout(timer)
-  }, [result, finished, revealedStep, fast, onToast])
+    if (phase === 'land') {
+      const timer = setTimeout(() => {
+        const next = revealedStep + 1
+        setRevealedStep(next)
+        const playerStep = result.participants?.[0]?.steps?.[revealedStep]
+        if (playerStep) {
+          if (playerStep.success) playCoin()
+          else playUiClick()
+        }
+        setPhase(next >= totalRounds ? 'finish' : 'pause')
+      }, timing.land)
+      return () => clearTimeout(timer)
+    }
+    if (phase === 'pause') {
+      const timer = setTimeout(() => {
+        setSpinKey((value) => value + 1)
+        setPhase('spin')
+      }, timing.pause)
+      return () => clearTimeout(timer)
+    }
+    if (phase === 'finish') {
+      const timer = setTimeout(() => {
+        setFinished(true)
+        setPhase('idle')
+        playCaseResult(result.won ? 'Arcane' : 'Common')
+        if (result.message) onToast(result.message, result.won ? 'success' : 'error')
+      }, timing.finish)
+      return () => clearTimeout(timer)
+    }
+    return undefined
+  }, [result, finished, phase, revealedStep, timing, totalRounds, onToast])
+
+  useEffect(() => {
+    if (!result || finished || phase !== 'spin') return undefined
+    const stopSound = startSpinSound(timing.spin, 'upgrade')
+    return () => stopSound()
+  }, [result, finished, phase, spinKey, timing.spin])
 
   function resetResult() {
     setResult(null)
     setFinished(false)
     setRevealedStep(0)
+    setPhase('idle')
     setError('')
   }
 
@@ -4266,6 +4374,7 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
     setResult(null)
     setFinished(false)
     setRevealedStep(0)
+    setPhase('idle')
     try {
       const data = await apiRequest('/api/upgrade-battle', {
         method: 'POST',
@@ -4276,6 +4385,8 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
       setResult(data)
       setRevealedStep(0)
       setFinished(false)
+      setSpinKey((value) => value + 1)
+      setPhase('spin')
     } catch (requestError) {
       setError(requestError.message)
       onToast(requestError.message, 'error')
@@ -4293,17 +4404,19 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
     const shownSuccesses = shownSteps.filter((step) => step.success).length
     return { ...participant, shownSteps, currentSkin, shownSuccesses }
   })
+  const playerActiveStep = result?.participants?.[0]?.steps?.[revealedStep] || null
+  const wheelActive = phase === 'spin' || phase === 'land'
 
   return (
     <>
       <SectionHeading
         eyebrow="Апгрейд-батл"
         title="Апгрейд-батл"
-        description="2, 3 или 4 игрока покупают одинаковый скин и делают 3 апгрейда с шансом 80%. Побеждает тот, у кого больше успешных, и забирает финальный скин каждого. При равенстве — случайный выбор."
+        description="2, 3 или 4 игрока покупают одинаковый скин и апгрейдят его с шансом 80%, пока не провалят апгрейд — после неудачи игрок выбывает, а его последний скин остаётся финальным. Побеждает тот, у кого больше успешных апгрейдов, и забирает финальный скин каждого. При равенстве — более дорогой финальный скин, затем случайный выбор."
         action={
           <span className="chip !border-acid/20 !text-acid/75">
             <Icon name="refresh" size={11} />
-            шанс {UPGRADE_BATTLE_CHANCE}%
+            шанс {UPGRADE_BATTLE_CHANCE}% · до первого провала
           </span>
         }
       />
@@ -4386,11 +4499,11 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
 
             <div className="mt-3 rounded-xl border border-white/[0.06] bg-black/20 p-3 text-[9px] leading-relaxed text-white/40">
               Каждый участник покупает этот скин за{' '}
-              <span className="font-black text-white/70">{formatPrice(entry)}</span>. Затем все делают по{' '}
-              <span className="font-black text-white/70">{UPGRADE_BATTLE_ATTEMPTS} апгрейда</span> с шансом{' '}
-              <span className="font-black text-acid">{UPGRADE_BATTLE_CHANCE}%</span>. Победитель забирает
-              последний выбитый скин каждого участника. При равенстве успешных апгрейдов победитель
-              определяется случайно.
+              <span className="font-black text-white/70">{formatPrice(entry)}</span>. Затем все апгрейдят его
+              с шансом <span className="font-black text-acid">{UPGRADE_BATTLE_CHANCE}%</span>, пока не
+              случится первый провал — после неудачи игрок выбывает и больше не крутит колесо. Победитель
+              забирает последний выбитый скин каждого участника. При равенстве успешных апгрейдов побеждает
+              более дорогой финальный скин, при равенстве — случайный выбор.
             </div>
 
             <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2.5">
@@ -4435,8 +4548,20 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
               </div>
               {result && !finished && (
                 <span className="flex items-center gap-2 text-[8px] font-bold text-acid/75">
-                  <span className="spin-ring h-3 w-3 rounded-full border-2 border-acid/20 border-t-acid" />
-                  Апгрейд {Math.min(revealedStep + 1, UPGRADE_BATTLE_ATTEMPTS)} из {UPGRADE_BATTLE_ATTEMPTS}
+                  {wheelActive ? (
+                    <span className="spin-ring h-3 w-3 rounded-full border-2 border-acid/20 border-t-acid" />
+                  ) : (
+                    <span className="h-1.5 w-1.5 rounded-full bg-acid/50" />
+                  )}
+                  {phase === 'spin'
+                    ? playerActiveStep
+                      ? `Апгрейд ${revealedStep + 1} · крутим`
+                      : `Апгрейд ${revealedStep + 1} · соперники крутят`
+                    : phase === 'land'
+                      ? playerActiveStep
+                        ? `Апгрейд ${revealedStep + 1} · ${playerActiveStep.success ? 'успех' : 'провал'}`
+                        : `Апгрейд ${revealedStep + 1} · соперники`
+                      : `Апгрейд ${revealedStep} · готово`}
                 </span>
               )}
               {result && finished && (
@@ -4462,8 +4587,9 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
                   Апгрейд-батл ещё не начался
                 </div>
                 <div className="mt-1.5 max-w-[310px] text-[9px] leading-relaxed text-white/32">
-                  Выберите стартовый скин и количество игроков, затем нажмите «В бой». Каждый сделает по 3
-                  апгрейда с шансом 80%, а победитель заберёт финальный скин каждого участника.
+                  Выберите стартовый скин и количество игроков, затем нажмите «В бой». Колесо крутится, пока
+                  игрок не провалит апгрейд: после неудачи он выбывает, а победитель забирает последний скин
+                  каждого участника.
                 </div>
               </div>
             ) : (
@@ -4481,16 +4607,36 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
                   {shownParticipants.map((participant) => {
                     const isWinner = finished && participant.id === result.winnerId
                     const meta = RARITY[participant.currentSkin?.rarity] || RARITY.Common
+                    const activeStep = participant.steps[revealedStep] || null
+                    const showWheel = Boolean(activeStep) && wheelActive
+                    const landed = phase === 'land'
+                    const stepSucceeded = Boolean(activeStep?.success)
+                    const dropped =
+                      !finished &&
+                      phase !== 'finish' &&
+                      participant.steps.length > 0 &&
+                      participant.steps.length <= revealedStep
+                    const visibleSteps = participant.steps.slice(
+                      0,
+                      Math.min(participant.steps.length, revealedStep + (showWheel ? 1 : 0)),
+                    )
                     return (
                       <div
                         key={participant.id}
                         className={cx(
                           'relative overflow-hidden rounded-xl border bg-[#0b120d] transition duration-300',
+                          dropped && 'opacity-80',
                           isWinner
                             ? 'border-[#ffd166]/55 shadow-[0_0_28px_rgba(255,209,102,.14)]'
-                            : participant.isPlayer
-                              ? 'border-acid/25'
-                              : 'border-white/[0.07]',
+                            : showWheel && landed
+                              ? stepSucceeded
+                                ? 'border-[#35ff87]/60 shadow-[0_0_24px_rgba(35,255,135,.18)]'
+                                : 'border-[#ff5d7a]/55 shadow-[0_0_24px_rgba(255,93,122,.16)]'
+                              : showWheel
+                                ? 'border-acid/30'
+                                : participant.isPlayer
+                                  ? 'border-acid/25'
+                                  : 'border-white/[0.07]',
                         )}
                       >
                         <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-2.5 py-2">
@@ -4503,42 +4649,64 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
                                 вы
                               </span>
                             )}
+                            {dropped && (
+                              <span className="shrink-0 rounded border border-[#ff5d7a]/25 bg-[#ff5d7a]/[0.08] px-1 py-0.5 text-[6px] font-black uppercase tracking-[0.08em] text-[#ff9aac]">
+                                {participant.maxed ? 'максимум' : 'выбыл'}
+                              </span>
+                            )}
                           </div>
-                          <span className="shrink-0 text-[9px] font-black tabular-nums text-acid">
-                            {participant.shownSuccesses}/{UPGRADE_BATTLE_ATTEMPTS}
+                          <span className="flex shrink-0 items-center gap-1 text-[9.5px] font-black tabular-nums text-acid">
+                            <Icon name="check" size={10} strokeWidth={3} />
+                            {participant.shownSuccesses}
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-1 px-2.5 py-2">
-                          {participant.steps.map((step, index) => {
+                        <div className="flex flex-wrap items-center gap-1 px-2.5 py-2">
+                          {visibleSteps.map((step, index) => {
                             const revealed = index < revealedStep
                             const success = step.success
+                            const resolving = index === revealedStep && showWheel
                             return (
                               <span
-                                key={step.attempt}
+                                key={index}
                                 className={cx(
-                                  'flex h-6 flex-1 items-center justify-center rounded-md border text-[8px] font-black transition',
+                                  'flex h-5 min-w-[20px] flex-1 basis-[22px] items-center justify-center rounded-md border text-[8px] font-black transition',
                                   !revealed
-                                    ? 'border-white/[0.06] bg-white/[0.02] text-white/20'
+                                    ? resolving
+                                      ? 'ub-step-active border-acid/35 bg-acid/[0.06] text-acid/70'
+                                      : 'border-white/[0.06] bg-white/[0.02] text-white/20'
                                     : success
-                                      ? 'border-acid/30 bg-acid/[0.1] text-acid'
-                                      : 'border-[#ff7189]/25 bg-[#ff7189]/[0.08] text-[#ff9aac]',
+                                      ? 'pop-in border-acid/30 bg-acid/[0.1] text-acid'
+                                      : 'pop-in border-[#ff7189]/25 bg-[#ff7189]/[0.08] text-[#ff9aac]',
                                 )}
-                                title={revealed ? (success ? 'Апгрейд успешен' : 'Апгрейд не удался') : 'Ожидание'}
+                                title={
+                                  revealed
+                                    ? success
+                                      ? 'Апгрейд успешен'
+                                      : 'Апгрейд не удался'
+                                    : resolving
+                                      ? 'Крутим колесо...'
+                                      : 'Ожидание'
+                                }
                               >
-                                {!revealed ? '·' : success ? '✓' : '✕'}
+                                {!revealed ? (resolving ? '•' : '·') : success ? '✓' : '✕'}
                               </span>
                             )
                           })}
                         </div>
 
                         <div className="relative mx-2.5 mb-2.5 overflow-hidden rounded-lg border border-white/[0.06]">
-                          <SkinVisual
-                            skin={participant.currentSkin}
-                            className="h-[76px] w-full"
-                            showRarity={false}
-                          />
-                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#040804] via-[#040804]/85 to-transparent px-2 pb-1.5 pt-6">
+                          <div
+                            key={`${participant.id}-${participant.shownSteps.length}-${participant.currentSkin?.id || 'skin'}`}
+                            className="ub-skin-enter"
+                          >
+                            <SkinVisual
+                              skin={participant.currentSkin}
+                              className="h-[112px] w-full"
+                              showRarity={false}
+                            />
+                          </div>
+                          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#040804] via-[#040804]/85 to-transparent px-2 pb-1.5 pt-6">
                             <div className="truncate text-[8.5px] font-extrabold text-white/85">
                               {participant.currentSkin?.name || '—'}
                             </div>
@@ -4555,10 +4723,40 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
                             </div>
                           </div>
                           {isWinner && (
-                            <span className="absolute left-1.5 top-1.5 flex items-center gap-1 rounded-md border border-[#ffd166]/45 bg-[#1a1300]/85 px-1.5 py-0.5 text-[7px] font-black uppercase tracking-[0.06em] text-[#ffd166]">
+                            <span className="absolute left-1.5 top-1.5 z-30 flex items-center gap-1 rounded-md border border-[#ffd166]/45 bg-[#1a1300]/85 px-1.5 py-0.5 text-[7px] font-black uppercase tracking-[0.06em] text-[#ffd166]">
                               <Icon name="crown" size={9} />
                               победитель
                             </span>
+                          )}
+                          {showWheel && activeStep && (
+                            <>
+                              <div
+                                className={cx(
+                                  'ub-wheel-overlay absolute inset-0 z-20 flex items-center justify-center backdrop-blur-[2px]',
+                                  landed
+                                    ? stepSucceeded
+                                      ? 'bg-[#031007]/76'
+                                      : 'bg-[#14060a]/80'
+                                    : 'bg-[#030805]/72',
+                                )}
+                              >
+                                <UpgradeBattleWheel
+                                  step={activeStep}
+                                  size={96}
+                                  duration={timing.spin}
+                                  spinKey={`${result?.id || 'battle'}-${spinKey}-${participant.id}`}
+                                  landed={landed}
+                                />
+                              </div>
+                              {landed && (
+                                <div
+                                  className={cx(
+                                    'ub-card-flash pointer-events-none absolute inset-0 z-30',
+                                    stepSucceeded ? 'bg-[#35ff87]/[0.12]' : 'bg-[#ff5d7a]/[0.14]',
+                                  )}
+                                />
+                              )}
+                            </>
                           )}
                         </div>
                       </div>
@@ -4589,7 +4787,7 @@ function UpgradeBattlePanel({ catalog = [], user, token, fast, onUpdate, onToast
                         </div>
                         <div className="mt-0.5 text-[8px] font-semibold text-white/35">
                           {result.won
-                            ? `Ты сделал ${result.participants?.[0]?.successes ?? 0} успешных апгрейдов и забрал ${result.wonItems?.length || result.players} скина.`
+                            ? `Ты сделал ${result.participants?.[0]?.successes ?? 0} ${plural(result.participants?.[0]?.successes ?? 0, ['успешный апгрейд', 'успешных апгрейда', 'успешных апгрейдов'])} и забрал ${result.wonItems?.length || result.players} ${plural(result.wonItems?.length || result.players, ['скин', 'скина', 'скинов'])}.`
                             : 'В следующий раз повезёт — попробуй другой стартовый скин.'}
                         </div>
                       </div>
@@ -12221,7 +12419,7 @@ function HistoryModal({ token, onClose, onToast }) {
                         </span>
                         <div className="mt-1 text-[7px] font-bold tabular-nums text-white/25">
                           {entry.mode === 'upgrade'
-                            ? `${entry.playerSuccesses ?? 0}/${entry.rounds || 3} апгрейдов · ${formatPrice(entry.playerTotal)}`
+                            ? `${entry.playerSuccesses ?? 0} ${plural(entry.playerSuccesses ?? 0, ['успешный апгрейд', 'успешных апгрейда', 'успешных апгрейдов'])} · ${formatPrice(entry.playerTotal)}`
                             : `${formatPrice(entry.playerTotal)} vs ${formatPrice(entry.opponentTotal)}`}
                         </div>
                       </div>

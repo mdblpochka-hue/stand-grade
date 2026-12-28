@@ -133,7 +133,8 @@ const CRAFT_PROFIT_CHANCE = 1 / 3
 const BATTLE_ROUND_OPTIONS = [1, 3, 5]
 const UPGRADE_BATTLE_PLAYERS = [2, 3, 4]
 const UPGRADE_BATTLE_CHANCE = 80
-const UPGRADE_BATTLE_ATTEMPTS = 3
+// Апгрейды идут до первого провала; лимит — только страховка от бесконечного цикла.
+const UPGRADE_BATTLE_MAX_ATTEMPTS = 100
 const UPGRADE_BATTLE_VALUE_MULTIPLIER = 1.05
 // Глифы: 5 перекрутов дропа и апгрейды x2/x3/x5/x10.
 const GLYPH_REROLLS = 5
@@ -5517,17 +5518,43 @@ app.post('/api/upgrade-battle', auth, (req, res) => {
   const participants = roster.map((participant) => {
     let currentSkin = baseSkin
     let successes = 0
+    let maxed = false
     const steps = []
-    for (let attempt = 1; attempt <= UPGRADE_BATTLE_ATTEMPTS; attempt += 1) {
+    // Апгрейды идут, пока участник не провалит попытку: после первой неудачи
+    // его колесо останавливается, а последний удачный скин остаётся финальным.
+    for (let attempt = 1; attempt <= UPGRADE_BATTLE_MAX_ATTEMPTS; attempt += 1) {
       const roll = crypto.randomInt(1, 101)
       const success = roll <= UPGRADE_BATTLE_CHANCE
-      if (success) {
-        currentSkin = nextUpgradeBattleSkin(currentSkin) || currentSkin
-        successes += 1
+      if (!success) {
+        steps.push({
+          attempt,
+          success: false,
+          roll,
+          chance: UPGRADE_BATTLE_CHANCE,
+          skin: { ...currentSkin },
+        })
+        break
       }
+      const nextSkin = nextUpgradeBattleSkin(currentSkin)
+      if (!nextSkin || nextSkin.id === currentSkin.id) {
+        // Достигнут самый дорогой скин каталога — дальше улучшать нечего.
+        currentSkin = nextSkin || currentSkin
+        successes += 1
+        maxed = true
+        steps.push({
+          attempt,
+          success: true,
+          roll,
+          chance: UPGRADE_BATTLE_CHANCE,
+          skin: { ...currentSkin },
+        })
+        break
+      }
+      currentSkin = nextSkin
+      successes += 1
       steps.push({
         attempt,
-        success,
+        success: true,
         roll,
         chance: UPGRADE_BATTLE_CHANCE,
         skin: { ...currentSkin },
@@ -5536,6 +5563,8 @@ app.post('/api/upgrade-battle', auth, (req, res) => {
     return {
       ...participant,
       successes,
+      maxed,
+      attempts: steps.length,
       steps,
       finalSkin: { ...currentSkin },
     }
@@ -5585,7 +5614,8 @@ app.post('/api/upgrade-battle', auth, (req, res) => {
     mode: 'upgrade',
     caseId: 'upgrade-battle',
     caseName: `Апгрейд-батл · ${baseSkin.name}`,
-    rounds: UPGRADE_BATTLE_ATTEMPTS,
+    rounds: player.steps.length,
+    playerAttempts: player.steps.length,
     players,
     opponent: {
       name: opponents.map((opponent) => opponent.name).join(', '),
