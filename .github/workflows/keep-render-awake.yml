@@ -1,7 +1,9 @@
 name: Keep Render awake
 
-# Render Free засыпает после ~15 минут без запросов.
-# Пингуем health endpoint каждые 5 минут, чтобы инстанс оставался тёплым.
+# Render Free засыпает примерно через 15 минут без запросов.
+# Пингуем health endpoint каждые 5 минут, чтобы сервис не засыпал.
+# Если Render приостановил сервис из-за лимита (503 Service Suspended),
+# не считаем это ошибкой и не спамим письмами — просто пропускаем пинг.
 on:
   schedule:
     - cron: '*/5 * * * *'
@@ -18,5 +20,31 @@ jobs:
     steps:
       - name: Ping health endpoint
         run: |
-          curl -fsS --retry 3 --retry-delay 10 --max-time 90 \
-            https://stand-grade.onrender.com/api/health
+          url="https://stand-grade.onrender.com/api/health"
+          body="$(mktemp)"
+
+          fetch() {
+            code="$(curl -sS --max-time 90 -o "$body" -w '%{http_code}' "$url" || true)"
+          }
+
+          fetch
+
+          if [ "$code" = "503" ] && grep -qi "suspended" "$body"; then
+            echo "Render service is suspended (HTTP 503). Ping skipped."
+            exit 0
+          fi
+
+          for attempt in 1 2 3; do
+            if [ "$code" = "200" ]; then
+              cat "$body"
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep 10
+              fetch
+            fi
+          done
+
+          echo "Health check failed with HTTP ${code:-000}"
+          cat "$body" || true
+          exit 1
