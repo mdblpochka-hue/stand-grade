@@ -1,4 +1,5 @@
 import express from 'express'
+import compression from 'compression'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -3577,6 +3578,9 @@ app.use((req, res, next) => {
   next()
 })
 
+// Сжатие ответов (JSON API, JS/CSS, HTML) — экономит трафик Render в разы.
+app.use(compression({ threshold: 512, level: 6 }))
+
 // CORS: по умолчанию только same-origin. Чужие origin не получают
 // Access-Control-Allow-Origin; отдельные источники задаются через ALLOWED_ORIGINS.
 app.use((req, res, next) => {
@@ -5854,9 +5858,23 @@ app.get(['/admin', '/admin/*'], (_req, res) => {
 
 const distPath = path.join(__dirname, 'dist')
 if (fs.existsSync(distPath)) {
-  app.use(express.static(distPath, { dotfiles: 'ignore' }))
+  app.use(
+    express.static(distPath, {
+      dotfiles: 'ignore',
+      setHeaders(res, filePath) {
+        if (/[\\/]assets[\\/]/.test(filePath)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+        } else if (filePath.endsWith('index.html')) {
+          res.setHeader('Cache-Control', 'no-cache')
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=86400')
+        }
+      },
+    }),
+  )
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/')) return next()
+    res.setHeader('Cache-Control', 'no-cache')
     res.sendFile(path.join(distPath, 'index.html'))
   })
 }

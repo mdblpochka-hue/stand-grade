@@ -12576,6 +12576,7 @@ export default function App() {
   const upgradeFxIdRef = useRef(0)
   const upgradeFxTimerRef = useRef(null)
   const lastUnseenRef = useRef(0)
+  const skipStatusRef = useRef(false)
   const now = useNow()
   const displayGame = token ? siteMode : 'stand'
 
@@ -12681,6 +12682,11 @@ export default function App() {
       setBooting(false)
       return undefined
     }
+    if (skipStatusRef.current) {
+      skipStatusRef.current = false
+      setBooting(false)
+      return undefined
+    }
 
     let cancelled = false
     ACTIVE_GAME = siteMode
@@ -12719,6 +12725,7 @@ export default function App() {
     if (!token) return undefined
     let cancelled = false
     const load = () => {
+      if (document.hidden) return
       apiRequest('/api/online')
         .then((data) => {
           if (cancelled) return
@@ -12727,7 +12734,7 @@ export default function App() {
         .catch(() => {})
     }
     load()
-    const interval = setInterval(load, 15000)
+    const interval = setInterval(load, 30000)
     return () => {
       cancelled = true
       clearInterval(interval)
@@ -12743,6 +12750,7 @@ export default function App() {
     if (!token) return undefined
     let cancelled = false
     const loadPromos = () => {
+      if (document.hidden) return
       apiRequest('/api/promos', { token })
         .then((data) => {
           if (cancelled) return
@@ -12751,7 +12759,7 @@ export default function App() {
         .catch(() => {})
     }
     loadPromos()
-    const interval = setInterval(loadPromos, 15000)
+    const interval = setInterval(loadPromos, 30000)
     return () => {
       cancelled = true
       clearInterval(interval)
@@ -12808,6 +12816,7 @@ export default function App() {
   }, [])
 
   function applySession(data) {
+    skipStatusRef.current = true
     saveToken(data.token)
     setToken(data.token)
     setNotice('')
